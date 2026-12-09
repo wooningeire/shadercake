@@ -2,4 +2,5 @@ allowBuilds:
   sharp: true
   esbuild: true
   '@parcel/watcher': false
+  svelte-preprocess: set this to true or false
 engineStrict: true
