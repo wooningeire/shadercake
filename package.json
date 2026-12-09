@@ -25,6 +25,7 @@
 		"@vitest/browser-playwright": "^4.1.8",
 		"@webgpu/types": "^0.1.74",
 		"playwright": "^1.60.0",
+		"sass": "^1.108.2",
 		"svelte": "^5.57.2",
 		"svelte-check": "^4.6.0",
 		"typescript": "^6.0.3",
