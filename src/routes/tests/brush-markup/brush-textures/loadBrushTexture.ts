@@ -1,13 +1,13 @@
-import brushTextureSrc from "../abominable_snowman.png";
-
 export const loadBrushTexture = async ({
     device,
     signal,
+    src,
 }: {
     device: GPUDevice,
     signal: AbortSignal,
+    src: string,
 }) => {
-    const response = await fetch(brushTextureSrc, {signal});
+    const response = await fetch(src, {signal});
     if (!response.ok) throw new Error(`brush texture request failed (${response.status})`);
 
     const bitmap = await createImageBitmap(await response.blob());

@@ -1,5 +1,4 @@
 <script lang="ts">
-import {Draggable} from "@vaie/hui";
 import { GpuRunner } from "./GpuRunner.svelte";
 
 let canvas = $state<HTMLCanvasElement | null>(null);
@@ -13,20 +12,7 @@ GpuRunner.mount({
     <textarea></textarea>
 
     <canvas-container>
-        <Draggable
-            onDown={console.log}
-            onDrag={console.log}
-            onUp={console.log}
-        >
-            {#snippet dragTarget({onpointerdown})}
-                <canvas
-                    width={800}
-                    height={800}
-                    {onpointerdown}
-                    bind:this={canvas}
-                ></canvas>
-            {/snippet}
-        </Draggable>
+        <canvas width={800} height={800} bind:this={canvas}></canvas>
     </canvas-container>
 </main>
 
@@ -59,5 +45,6 @@ canvas-container {
 
 canvas {
     background: oklch(0.25 0.01 190 / 0.2);
+    touch-action: none;
 }
 </style>

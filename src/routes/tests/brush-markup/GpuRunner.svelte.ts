@@ -1,4 +1,7 @@
 import { onMount } from "svelte";
+import tipSrc from "./abominable_snowman.png";
+import grainSrc from "./tex9.png";
+import { BrushStroke, brushPointFromEvent } from "./BrushStroke";
 import { GpuBrushRenderManager } from "./brush-render/GpuBrushRenderManager";
 import { loadBrushTexture } from "./brush-textures/loadBrushTexture";
 
@@ -15,6 +18,7 @@ export class GpuRunner {
     private readonly device: GPUDevice;
     private readonly context: GPUCanvasContext;
     private readonly brushRenderManager: GpuBrushRenderManager;
+    private activeStroke: {pointerId: number, stroke: BrushStroke} | null = null;
 
     private constructor({canvas, device, context, brushRenderManager}: GpuRunnerOptions) {
         this.canvas = canvas;
@@ -47,18 +51,30 @@ export class GpuRunner {
 
                 const device = await adapter.requestDevice();
                 try {
-                    const texture = await loadBrushTexture({device, signal});
+                    const brushTexture = await loadBrushTexture({device, signal, src: tipSrc});
+                    const grainTexture = await loadBrushTexture({device, signal, src: grainSrc});
+
                     const format = gpu.getPreferredCanvasFormat();
-                    const brushRenderManager = new GpuBrushRenderManager({device, format, texture});
+
+                    const brushRenderManager = new GpuBrushRenderManager({
+                        device,
+                        format,
+                        brushTexture,
+                        grainTexture,
+                        width: canvas.width,
+                        height: canvas.height,
+                    });
 
                     context.configure({
                         device,
                         format,
                         alphaMode: "premultiplied",
+                        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
                     });
 
                     runner = new GpuRunner({canvas, device, context, brushRenderManager});
-                    runner.draw();
+                    brushRenderManager.draw({output: context.getCurrentTexture()});
+                    runner.listenForStrokes(signal);
                 } catch (error) {
                     if (runner === null) {
                         device.destroy();
@@ -71,7 +87,7 @@ export class GpuRunner {
             };
 
             void initialize().catch(error => {
-                if (!signal.aborted) console.error("Failed to draw the brush texture.", error);
+                if (!signal.aborted) console.error("Failed to initialize the brush.", error);
             });
 
             return () => {
@@ -82,28 +98,58 @@ export class GpuRunner {
     }
 
 
-    draw() {
-        const commandEncoder = this.device.createCommandEncoder();
-        const renderPassEncoder = commandEncoder.beginRenderPass({
-            label: "brush render pass",
-            colorAttachments: [
-                {
-                    view: this.context.getCurrentTexture().createView(),
-                    clearValue: [0, 0, 0, 0],
-                    loadOp: "clear",
-                    storeOp: "store",
-                },
-            ],
-        });
+    private listenForStrokes(signal: AbortSignal) {
+        const canvas = this.canvas;
 
-        this.brushRenderManager.draw({
-            renderPassEncoder,
-            canvasWidth: this.canvas.width,
-            canvasHeight: this.canvas.height,
-        });
-        renderPassEncoder.end();
+        // TODO: we shouldn't control DOM here
 
-        this.device.queue.submit([commandEncoder.finish()]);
+        canvas.addEventListener("pointerdown", (event: PointerEvent) => {
+            if (this.activeStroke !== null || event.button !== 0) return;
+
+            this.canvas.setPointerCapture(event.pointerId);
+            const stroke = new BrushStroke(brushPointFromEvent(event, this.canvas));
+            this.activeStroke = {pointerId: event.pointerId, stroke};
+            this.brushRenderManager.draw({
+                output: this.context.getCurrentTexture(),
+                dabs: [stroke.firstDab()],
+                resetStroke: true,
+            });
+        }, {signal});
+
+        canvas.addEventListener("pointermove", (event: PointerEvent) => {
+            if (this.activeStroke?.pointerId !== event.pointerId) return;
+
+            const coalesced = event.getCoalescedEvents?.();
+            const samples = coalesced?.length ? coalesced : [event];
+            const points = samples.map(sample => brushPointFromEvent(sample, this.canvas));
+            const {dabs, replaceFirstDab} = this.activeStroke.stroke.extend(points);
+            if (dabs.length === 0) return;
+            this.brushRenderManager.draw({
+                output: this.context.getCurrentTexture(),
+                dabs,
+                resetStroke: replaceFirstDab,
+            });
+        }, {signal});
+
+        const endStroke = (event: PointerEvent) => {
+            if (this.activeStroke?.pointerId !== event.pointerId) return;
+
+            const points = event.type === "pointerup" ? [brushPointFromEvent(event, this.canvas)] : [];
+            const {dabs, replaceFirstDab} = this.activeStroke.stroke.extend(points, true);
+            this.activeStroke = null;
+            this.brushRenderManager.draw({
+                output: this.context.getCurrentTexture(),
+                dabs,
+                resetStroke: replaceFirstDab,
+                commitStroke: true,
+            });
+        };
+
+        canvas.addEventListener("pointerup", endStroke, {signal});
+
+        canvas.addEventListener("pointercancel", endStroke, {signal});
+
+        canvas.addEventListener("lostpointercapture", endStroke, {signal});
     }
 
 
