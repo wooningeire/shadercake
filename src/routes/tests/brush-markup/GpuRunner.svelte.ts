@@ -32,14 +32,16 @@ export class GpuRunner {
         getCanvas: () => HTMLCanvasElement | null,
     }) {
         onMount(() => {
-            const canvas = getCanvas();
-            if (canvas === null) return;
-
-            const abortController = new AbortController();
-            const {signal} = abortController;
             let runner: GpuRunner | null = null;
 
-            const initialize = async () => {
+            const abortController = new AbortController();
+            const signal = abortController.signal;
+            
+
+            (async () => {
+                const canvas = getCanvas();
+                if (canvas === null) return;
+
                 const gpu = navigator.gpu;
                 if (gpu === undefined) return;
 
@@ -84,11 +86,7 @@ export class GpuRunner {
                     }
                     throw error;
                 }
-            };
-
-            void initialize().catch(error => {
-                if (!signal.aborted) console.error("Failed to initialize the brush.", error);
-            });
+            })();
 
             return () => {
                 abortController.abort();

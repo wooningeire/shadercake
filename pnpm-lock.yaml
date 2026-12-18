@@ -11,6 +11,9 @@ importers:
       '@vaie/hui':
         specifier: ^0.3.0
         version: 0.3.0(postcss@8.5.33)(sass@1.108.2)(svelte@5.59.1)(typescript@6.0.3)
+      wgpu-matrix:
+        specifier: ^3.4.2
+        version: 3.4.2
     devDependencies:
       '@sveltejs/adapter-auto':
         specifier: ^8.0.0
@@ -1047,6 +1050,9 @@ packages:
       jsdom:
         optional: true
 
+  wgpu-matrix@3.4.2:
+    resolution: {integrity: sha512-IfZFbG7olEYBD76VCZy2TzqM57GKy3LT++AZh37tMHPPByO6R2h61zXGBZFNPi2IzxNivNi8y5dvze5PjaczjA==}
+
   why-is-node-running@2.3.0:
     resolution: {integrity: sha512-hUrmaWBdVDcxvYqnyh09zunKzROWjbZTiNy8dBEjkS7ehEDQibXJ7XvlmtbwuTclUiIyN+CyXQD4Vmko8fNm8w==}
     engines: {node: '>=8'}
@@ -1865,6 +1871,8 @@ snapshots:
       '@vitest/browser-playwright': 4.1.12(playwright@1.65.1)(vite@8.3.8(sass@1.108.2))(vitest@4.1.12)
     transitivePeerDependencies:
       - msw
+
+  wgpu-matrix@3.4.2: {}
 
   why-is-node-running@2.3.0:
     dependencies:
