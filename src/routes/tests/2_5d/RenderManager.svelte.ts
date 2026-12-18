@@ -43,11 +43,11 @@ export class RenderManager {
         });
         device.queue.writeBuffer(verts, 0, new Float32Array([
             -1, 0, 0,
-            5, 0, 0,
+            3, 0, 0,
             0, -1, 0,
-            0, 5, 0,
+            0, 3, 0,
             0, 0, -1,
-            0, 0, 5,
+            0, 0, 3,
         ]));
         this.verts = verts;
 
@@ -57,12 +57,12 @@ export class RenderManager {
             usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
         });
         device.queue.writeBuffer(colors, 0, new Float32Array([
-            1, 0, 0,
-            1, 0, 0,
-            0, 1, 0,
-            0, 1, 0,
-            0, 0, 1,
-            0, 0, 1,
+            1, 0.5, 0.5,
+            1, 0.5, 0.5,
+            0.5, 1, 0.5,
+            0.5, 1, 0.5,
+            0.5, 0.5, 1,
+            0.5, 0.5, 1,
         ]));
         this.colors = colors;
 

@@ -6,6 +6,7 @@ import { GpuRunner } from "./GpuRunner.svelte";
     import { Draggable } from "@vaie/hui";
     import ControlKeys from "./ControlKeys.svelte";
     import { PI } from "./math";
+    import type { Vec3 } from "wgpu-matrix";
 
 let canvas = $state<HTMLCanvasElement | null>(null);
 
@@ -46,9 +47,34 @@ $effect(() => {
 let shift = $state(false);
 
 
-class Primitive {
+class Curve {
+    readonly points: Vec3[] = $state([]);
+}
+
+type OrbitSnapshot = {
+    radius: number,
+    lat: number,
+    long: number,
+    offset: Vec3,
+};
+
+class BlobAngle {
+    readonly orbit = $state<OrbitSnapshot>()!;
+    
+    constructor({
+        orbit,
+    }: {
+        orbit: OrbitSnapshot,
+    }) {
+        this.orbit = orbit;
+    }
+}
+
+class Blob {
     readonly id = crypto.randomUUID();
     readonly label: string = $state()!;
+
+    drawnYet = $state(false);
 
     constructor({
         label,
@@ -59,18 +85,32 @@ class Primitive {
     }
 }
 
-const primitives = $state<Primitive[]>([]);
+const blobs = $state<Blob[]>([]);
+
+const addBlob = () => {
+    const blob = new Blob({
+        label: "blobbert",
+    });
+
+    blobs.push(blob);
+};
 </script>
 
 <main>
     <!-- <textarea></textarea> -->
-    <primitive-list>
-        {#each primitives as primitive (primitive.id)}
-            <primitive-list-item>
-                {primitive.label}
-            </primitive-list-item>
-        {/each}
-    </primitive-list>
+    <outline-panel>
+        <outline-controls>
+            <button onclick={addBlob}>add blob</button>
+        </outline-controls>
+
+        <primitive-list>
+            {#each blobs as blob (blob.id)}
+                <primitive-list-item>
+                    {blob.label}
+                </primitive-list-item>
+            {/each}
+        </primitive-list>
+    </outline-panel>
 
     <ControlKeys bind:shift />
 
@@ -120,26 +160,26 @@ const primitives = $state<Primitive[]>([]);
 
             <button onclick={() => {
                 orbit.lat = 0;
+                orbit.long = 0;
+            }}>+Y</button>
+
+            <button onclick={() => {
+                orbit.lat = PI * -0.5;
+                orbit.long = 0;
+            }}>+Z</button>
+
+            <button onclick={() => {
+                orbit.lat = 0;
                 orbit.long = PI * 1.5;
             }}>-X</button>
 
             <button onclick={() => {
                 orbit.lat = 0;
                 orbit.long = PI;
-            }}>+Y</button>
-
-            <button onclick={() => {
-                orbit.lat = 0;
-                orbit.long = 0;
             }}>-Y</button>
 
             <button onclick={() => {
                 orbit.lat = PI * 0.5;
-                orbit.long = 0;
-            }}>+Z</button>
-
-            <button onclick={() => {
-                orbit.lat = PI * -0.5;
                 orbit.long = 0;
             }}>-Z</button>
         </camera-controls>
@@ -151,8 +191,8 @@ main {
     width: calc(max(100vw, 40em));
 
     background: radial-gradient(
-        oklch(0.8 0.05 230),
-        oklch(0.6 0.09 290)
+        oklch(0.6 0.05 230),
+        oklch(0.3 0.09 290)
     );
     height: 100vh;
     overflow: hidden;
@@ -161,13 +201,17 @@ main {
     
     display: flex;
     align-items: stretch;
+
+    color: oklch(1 0 0);
 }
 
-primitive-list {
+outline-panel {
     flex-basis: 0;
     flex-grow: 1;
     flex-shrink: 1;
+}
 
+primitive-list {
     display: flex;
     flex-direction: column;
     align-items: stretch;
@@ -183,11 +227,12 @@ canvas-container {
 }
 
 canvas {
-    background: oklch(0.25 0.01 350 / 0.2);
+    background: oklch(0.25 0.08 300 / 0.25);
     touch-action: none;
 }
 
 camera-controls {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(3, auto);
 }
 </style>
