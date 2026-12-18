@@ -3,15 +3,17 @@
     import { Camera } from "./Camera.svelte";
     import { CameraOrbit } from "./CameraOrbit.svelte";
 import { GpuRunner } from "./GpuRunner.svelte";
+    import { Draggable } from "@vaie/hui";
+    import ControlKeys from "./ControlKeys.svelte";
 
 let canvas = $state<HTMLCanvasElement | null>(null);
 
 let runner = $state<GpuRunner | null>(null);
 const abortController = new AbortController();
 
-const cameraOrbit = new CameraOrbit();
+const orbit = new CameraOrbit();
 const camera = new Camera({
-    controlScheme: cameraOrbit,
+    controlScheme: orbit,
     screenDims: {
         width: () => 800,
         height: () => 800,
@@ -36,16 +38,51 @@ onDestroy(() => {
 
 $effect(() => {
     runner?.draw({
-        camera
+        camera,
     });
 });
+
+let shift = $state(false);
 </script>
 
 <main>
     <textarea></textarea>
 
+    <ControlKeys bind:shift />
+
     <canvas-container>
-        <canvas width={800} height={800} bind:this={canvas}></canvas>
+        <Draggable
+            onDown={({ button, pointerEvent }) => {
+                if (button !== 1) return;
+
+                canvas?.requestPointerLock();
+            }}
+
+            onDrag={async ({ movement, button, pointerEvent }) => {
+                if (button !== 1) return;
+            
+                if (!shift) {
+                    orbit.turn(movement);
+                } else {
+                    orbit.pan(movement);
+                }
+
+                pointerEvent.preventDefault();
+            }}
+
+            onUp={({ pointerEvent }) => {
+                document.exitPointerLock();
+            }}
+        >
+            {#snippet dragTarget({ onpointerdown })}
+                <canvas
+                    width={800}
+                    height={800}
+                    bind:this={canvas}
+                    {onpointerdown}
+                ></canvas>
+            {/snippet}
+        </Draggable>
     </canvas-container>
 </main>
 
