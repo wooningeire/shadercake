@@ -8,12 +8,14 @@ struct VertOut {
     @builtin(position) pos_builtin: vec4f,
     @location(0) pos: vec3f,
     @location(1) uv: vec2f,
+    @location(2) col: vec3f,
 }
 
 
 @vertex
 fn vert(
     @location(0) pos: vec3f,
+    @location(1) col: vec3f,
 ) -> VertOut {
     var out: VertOut;
 
@@ -22,6 +24,7 @@ fn vert(
     out.pos_builtin = frustum_pos;
     out.pos = pos;
     out.uv = frustum_pos.xy / frustum_pos.w;
+    out.col = col;
 
     return out;
 }
@@ -30,5 +33,5 @@ fn vert(
 fn frag(
     in: VertOut,
 ) -> @location(0) vec4f {
-    return vec4f((in.pos + 1) * 0.5, 1);
+    return vec4f(in.col, 1);
 }

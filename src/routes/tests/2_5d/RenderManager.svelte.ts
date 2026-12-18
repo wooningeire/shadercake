@@ -6,6 +6,7 @@ export class RenderManager {
     private readonly context: GPUCanvasContext;
 
     private readonly verts: GPUBuffer;
+    private readonly colors: GPUBuffer;
     private readonly uniforms: GPUBuffer;
     private readonly bindGroup: GPUBindGroup;
     private readonly renderPipeline: GPURenderPipeline;
@@ -37,15 +38,33 @@ export class RenderManager {
 
         const verts = device.createBuffer({
             label: "verts buffer",
-            size: 36,
+            size: 72,
             usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
         });
         device.queue.writeBuffer(verts, 0, new Float32Array([
-            0, 0, 0,
-            0, 0, 1,
-            -2, 0, 0,
+            -1, 0, 0,
+            5, 0, 0,
+            0, -1, 0,
+            0, 5, 0,
+            0, 0, -1,
+            0, 0, 5,
         ]));
         this.verts = verts;
+
+        const colors = device.createBuffer({
+            label: "colors buffer",
+            size: 72,
+            usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+        });
+        device.queue.writeBuffer(colors, 0, new Float32Array([
+            1, 0, 0,
+            1, 0, 0,
+            0, 1, 0,
+            0, 1, 0,
+            0, 0, 1,
+            0, 0, 1,
+        ]));
+        this.colors = colors;
 
 
         const uniforms = device.createBuffer({
@@ -98,6 +117,18 @@ export class RenderManager {
                         arrayStride: 12,
                         stepMode: "vertex",
                     },
+
+                    {
+                        attributes: [
+                            {
+                                shaderLocation: 1,
+                                offset: 0,
+                                format: "float32x3",
+                            },
+                        ],
+                        arrayStride: 12,
+                        stepMode: "vertex",
+                    },
                 ],
             },
 
@@ -112,7 +143,7 @@ export class RenderManager {
             },
 
             primitive: {
-                topology: "triangle-list",
+                topology: "line-list",
             },
 
             depthStencil: {
@@ -162,8 +193,9 @@ export class RenderManager {
 
         renderPassEncoder.setBindGroup(0, this.bindGroup);
         renderPassEncoder.setVertexBuffer(0, this.verts);
+        renderPassEncoder.setVertexBuffer(1, this.colors);
         renderPassEncoder.setPipeline(this.renderPipeline);
-        renderPassEncoder.draw(3);
+        renderPassEncoder.draw(6);
         renderPassEncoder.end();
 
         this.device.queue.submit([commandEncoder.finish()]);
