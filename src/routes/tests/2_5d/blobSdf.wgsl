@@ -41,7 +41,7 @@ fn frag(
     let ray_dir = normalize((uniforms.view_inv_mat * ndc_ray_dir).xyz);
 
 
-    const N_RAYMARCH_STEPS = 256u;
+    const N_RAYMARCH_STEPS = 64u;
     
     var found = false;
     var pos = uniforms.view_inv_mat[3].xyz;
@@ -60,7 +60,9 @@ fn frag(
 
     var out: FragOut;
 
-    out.col = vec4f(pos, 1);
+    const LIGHT_POS = vec3f(1, 1, 1);
+    let light_dir = normalize(LIGHT_POS - pos);
+    out.col = vec4f(vec3f(0.8, 0.4, 0.5) * max(0, dot(light_dir, normal(pos))) + vec3f(0.1, 0.2, 0.3), 1);
 
     let clip_pos = uniforms.view_proj_mat * vec4f(pos, 1);
     out.depth_builtin = clip_pos.z / clip_pos.w;
@@ -71,4 +73,15 @@ fn frag(
 
 fn sdf(pos: vec3f) -> f32 {
     return length(pos) - 0.5;
+}
+
+fn normal(pos: vec3f) -> vec3f {
+    const EPSILON = 1e-4;
+
+    let sdf_at_pos = sdf(pos);
+    return normalize(vec3f(
+        sdf(pos + vec3f(EPSILON, 0, 0)) - sdf_at_pos,
+        sdf(pos + vec3f(0, EPSILON, 0)) - sdf_at_pos,
+        sdf(pos + vec3f(0, 0, EPSILON)) - sdf_at_pos,
+    ));
 }
