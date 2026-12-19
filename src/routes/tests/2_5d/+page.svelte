@@ -58,42 +58,34 @@ type OrbitSnapshot = {
     offset: Vec3,
 };
 
-class BlobAngle {
-    readonly orbit = $state<OrbitSnapshot>()!;
+class CurveWithOrbit {
+    curve: Curve = $state()!;
+    orbit: OrbitSnapshot = $state()!;
     
     constructor({
+        curve,
         orbit,
     }: {
+        curve: Curve,
         orbit: OrbitSnapshot,
     }) {
+        this.curve = curve;
         this.orbit = orbit;
     }
 }
 
-class Blob {
+class ViewDependentCurve {
     readonly id = crypto.randomUUID();
-    readonly label: string = $state()!;
-
-    drawnYet = $state(false);
-
-    constructor({
-        label,
-    }: {
-        label: string,
-    }) {
-        this.label = label;
-    }
+    readonly data: CurveWithOrbit[] = $state([]);
+    label: string = $state()!;
 }
 
-const blobs = $state<Blob[]>([]);
+const contours = $state<ViewDependentCurve[]>([]);
 
-const addBlob = () => {
-    const blob = new Blob({
-        label: "blobbert",
-    });
-
-    blobs.push(blob);
+const addContour = () => {
+    contours.push(new ViewDependentCurve());
 };
+
 
 let ortho = $state(false);
 
@@ -109,16 +101,18 @@ $effect(() => {
     <!-- <textarea></textarea> -->
     <outline-panel>
         <outline-controls>
-            <button onclick={addBlob}>add blob</button>
+            <button onclick={addContour}>add blob</button>
         </outline-controls>
 
         <primitive-list>
-            {#each blobs as blob (blob.id)}
+            {#each contours as contour (contour.id)}
                 <primitive-list-item>
-                    {blob.label}
+                    {contour.label}
                 </primitive-list-item>
             {/each}
         </primitive-list>
+
+        <textarea></textarea>
     </outline-panel>
 
     <ControlKeys bind:shift />
