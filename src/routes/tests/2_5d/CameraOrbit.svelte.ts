@@ -1,4 +1,4 @@
-import { mat3, mat4, vec3, type Mat4 } from "wgpu-matrix";
+import { mat3, mat4, vec3, type Mat4, type Vec3 } from "wgpu-matrix";
 import type { CameraControlScheme } from "./Camera.svelte";
 import { mod, PI, PI_2, REV } from "./math.ts";
 
@@ -27,6 +27,11 @@ export class CameraOrbit implements CameraControlScheme {
 
     readonly viewInv = $derived(mat4.mul(mat4.translation(this.pos), this.rot));
     readonly view = $derived(mat4.inverse(this.viewInv));
+
+
+    viewPos(): Vec3 {
+        return this.pos;
+    }
 
     viewMat(): Mat4 {
         return this.view;

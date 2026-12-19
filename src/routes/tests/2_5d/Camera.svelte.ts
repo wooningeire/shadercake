@@ -1,8 +1,9 @@
-import { mat4, type Mat4 } from "wgpu-matrix";
+import { mat4, type Mat4, type Vec3 } from "wgpu-matrix";
 
 export interface CameraControlScheme {
     viewMat(): Mat4;
     viewInvMat(): Mat4;
+    viewPos(): Vec3;
 }
 
 export interface CameraScreenDims {
@@ -34,6 +35,8 @@ export class Camera {
     readonly viewInvMat = $derived.by(() => this.controlScheme.viewInvMat());
     readonly viewProjMat = $derived.by(() => mat4.mul(this.proj, this.viewMat));
     readonly viewProjInvMat = $derived.by(() => mat4.inverse(this.viewProjMat));
+
+    readonly pos = $derived.by(() => this.controlScheme.viewPos());
 
     constructor({
         controlScheme,
