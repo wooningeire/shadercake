@@ -47,43 +47,40 @@ $effect(() => {
 let shift = $state(false);
 
 
-class Curve {
+class Bspline {
     readonly points: Vec3[] = $state([]);
 }
 
-type OrbitSnapshot = {
+type View = {
     radius: number,
     lat: number,
     long: number,
     offset: Vec3,
 };
 
-class CurveWithOrbit {
-    curve: Curve = $state()!;
-    orbit: OrbitSnapshot = $state()!;
-    
-    constructor({
-        curve,
-        orbit,
-    }: {
-        curve: Curve,
-        orbit: OrbitSnapshot,
-    }) {
-        this.curve = curve;
-        this.orbit = orbit;
-    }
-}
-
 class ViewDependentCurve {
     readonly id = crypto.randomUUID();
-    readonly data: CurveWithOrbit[] = $state([]);
+    viewX: Bspline | null = $state(null);
+    viewY: Bspline | null = $state(null);
+    viewZ: Bspline | null = $state(null);
+
     label: string = $state()!;
+
+    constructor({
+        label,
+    }: {
+        label: string,
+    }) {
+        this.label = label;
+    }
 }
 
 const contours = $state<ViewDependentCurve[]>([]);
 
 const addContour = () => {
-    contours.push(new ViewDependentCurve());
+    contours.push(new ViewDependentCurve({
+        label: "thingy",
+    }));
 };
 
 
@@ -107,7 +104,13 @@ $effect(() => {
         <primitive-list>
             {#each contours as contour (contour.id)}
                 <primitive-list-item>
-                    {contour.label}
+                    <contour-label>{contour.label}</contour-label>
+
+                    <contour-view-list>
+                        <contour-view>X <button>edit view pos</button> <button>edit world pos</button></contour-view>
+                        <contour-view>Y <button>edit view pos</button> <button>edit world pos</button></contour-view>
+                        <contour-view>Z <button>edit view pos</button> <button>edit world pos</button></contour-view>
+                    </contour-view-list>
                 </primitive-list-item>
             {/each}
         </primitive-list>
@@ -242,7 +245,20 @@ primitive-list {
     display: flex;
     flex-direction: column;
     align-items: stretch;
+    gap: 1em;
+}
+
+primitive-list-item {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
     gap: 0.5em;
+}
+
+contour-view-list {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
 }
 
 
