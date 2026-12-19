@@ -96,12 +96,13 @@ const addBlob = () => {
 };
 
 let ortho = $state(false);
+
 $effect(() => {
     void ortho;
     untrack(() => {
         camera.ortho = ortho;
     });
-})
+});
 </script>
 
 <main>
@@ -160,14 +161,19 @@ $effect(() => {
 
                     {onpointerdown}
                     onwheel={event => {
-                        if (shift) {
+                        if (shift && !ortho) {
                             const radiusChangeFac = 2 ** (event.deltaY * -0.001);
 
                             orbit.radius *= radiusChangeFac;
                             camera.fovY = 2 * Math.atan(Math.tan(camera.fovY / 2) / radiusChangeFac);
                             return;
                         }
-                        orbit.radius *= 2 ** (event.deltaY * 0.001);
+
+                        if (ortho) {
+                            camera.orthoHeightY *= 2 ** (event.deltaY * 0.001);
+                        } else {
+                            orbit.radius *= 2 ** (event.deltaY * 0.001);
+                        }
                     }}
                 ></canvas>
             {/snippet}

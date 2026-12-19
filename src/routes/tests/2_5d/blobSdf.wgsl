@@ -6,6 +6,7 @@ struct Uniforms {
     aspect: f32,
     fov_y: f32,
     ortho: u32,
+    ortho_height_y: f32,
 }
 
 struct VertOut {
@@ -43,7 +44,7 @@ fn frag(
 
     if bool(uniforms.ortho) {
         ndc_ray_dir = vec4f(0, 0, -1, 0);
-        pos = (uniforms.view_inv_mat * vec4f(uv_square * tan(uniforms.fov_y / 2), 0, 1)).xyz;
+        pos = (uniforms.view_inv_mat * vec4f(uv_square * uniforms.ortho_height_y / 2, 0, 1)).xyz;
     }
     
     else {

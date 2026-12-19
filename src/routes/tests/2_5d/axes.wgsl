@@ -6,6 +6,7 @@ struct Uniforms {
     aspect: f32,
     fov_y: f32,
     ortho: u32,
+    ortho_height_y: f32,
 }
 
 struct VertOut {

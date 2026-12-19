@@ -26,6 +26,7 @@ export class GpuUniformsManager {
         this.device.queue.writeBuffer(this.uniformsBuffer, 64 + 64, new Float32Array([camera.aspect]));
         this.device.queue.writeBuffer(this.uniformsBuffer, 64 + 64 + 4, new Float32Array([camera.fovY]));
         this.device.queue.writeBuffer(this.uniformsBuffer, 64 + 64 + 4 + 4, new Uint32Array([Number(camera.ortho)]));
+        this.device.queue.writeBuffer(this.uniformsBuffer, 64 + 64 + 4 + 4 + 4, new Float32Array([Number(camera.orthoHeightY)]));
     }
 
     destroy() {

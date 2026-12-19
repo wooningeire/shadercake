@@ -19,6 +19,7 @@ export class Camera {
     zFar = $state(100);
     fovY = $state(Math.PI / 2);
     ortho = $state(false);
+    orthoHeightY = $state(6);
 
     readonly aspect = $derived.by(() => this.screenDims.width() / this.screenDims.height());
 
@@ -27,7 +28,7 @@ export class Camera {
             return mat4.perspective(this.fovY, this.aspect, this.zNear, this.zFar);
         }
 
-        const halfHeight = Math.tan(this.fovY / 2);
+        const halfHeight = this.orthoHeightY / 2;
         const halfWidth = this.aspect * halfHeight;
         return mat4.ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, this.zNear, this.zFar);
     });
