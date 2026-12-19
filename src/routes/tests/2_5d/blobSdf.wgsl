@@ -61,8 +61,17 @@ fn frag(
     var out: FragOut;
 
     const LIGHT_POS = vec3f(1, 1, 1);
-    let light_dir = normalize(LIGHT_POS - pos);
-    out.col = vec4f(vec3f(0.8, 0.4, 0.5) * max(0, dot(light_dir, normal(pos))) + vec3f(0.1, 0.2, 0.3), 1);
+
+    let light_diff = LIGHT_POS - pos;
+    let light_dist_sq = dot(light_diff, light_diff);
+    let light_dist = sqrt(light_dist_sq);
+    let light_dir = light_diff / light_dist;
+
+    let light_col = vec3f(5, 2, 0.5) * max(0, dot(light_dir, normal(pos))) / light_dist_sq + vec3f(0.1, 0.15, 0.3);
+    let reinhardt = light_col / (1 + light_col);
+    let col = pow(reinhardt, vec3f(1/2.2));
+
+    out.col = vec4f(col, 1);
 
     let clip_pos = uniforms.view_proj_mat * vec4f(pos, 1);
     out.depth_builtin = clip_pos.z / clip_pos.w;
