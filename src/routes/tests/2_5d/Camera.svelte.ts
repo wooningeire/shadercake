@@ -16,11 +16,20 @@ export class Camera {
 
     zNear = $state(0.01);
     zFar = $state(100);
-    fov = $state(Math.PI / 2);
+    fovY = $state(Math.PI / 2);
+    ortho = $state(false);
 
     readonly aspect = $derived.by(() => this.screenDims.width() / this.screenDims.height());
 
-    readonly proj = $derived.by(() => mat4.perspective(this.fov, this.aspect, this.zNear, this.zFar));
+    readonly proj = $derived.by(() => {
+        if (!this.ortho) {
+            return mat4.perspective(this.fovY, this.aspect, this.zNear, this.zFar);
+        }
+
+        const halfHeight = Math.tan(this.fovY / 2);
+        const halfWidth = this.aspect * halfHeight;
+        return mat4.ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, this.zNear, this.zFar);
+    });
     readonly viewMat = $derived.by(() => this.controlScheme.viewMat());
     readonly viewInvMat = $derived.by(() => this.controlScheme.viewInvMat());
     readonly viewProjMat = $derived.by(() => mat4.mul(this.proj, this.viewMat));
