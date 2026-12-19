@@ -1,0 +1,32 @@
+import type { Camera } from "./Camera.svelte";
+
+export class GpuUniformsManager {
+    private readonly device: GPUDevice;
+
+    readonly uniformsBuffer: GPUBuffer;
+
+    constructor({
+        device,
+    }: {
+        device: GPUDevice,
+    }) {
+        this.device = device;
+
+        const uniformsBuffer = device.createBuffer({
+            label: "uniforms buffer",
+            size: 64 + 4 + 4 + 8,
+            usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+        });
+        this.uniformsBuffer = uniformsBuffer;
+    }
+
+    writeCamera(camera: Camera) {
+        this.device.queue.writeBuffer(this.uniformsBuffer, 0, camera.viewProjMat);
+        this.device.queue.writeBuffer(this.uniformsBuffer, 64, new Float32Array([camera.aspect]));
+        this.device.queue.writeBuffer(this.uniformsBuffer, 64 + 4, new Float32Array([camera.fovY]));
+    }
+
+    destroy() {
+        this.uniformsBuffer.destroy();
+    }
+}

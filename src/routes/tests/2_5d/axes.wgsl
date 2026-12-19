@@ -2,6 +2,7 @@
 
 struct Uniforms {
     view_proj_mat: mat4x4f,
+    aspect: f32,
 }
 
 struct VertOut {

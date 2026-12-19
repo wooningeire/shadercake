@@ -1,12 +1,12 @@
 <script lang="ts">
-    import { onDestroy, onMount } from "svelte";
-    import { Camera } from "./Camera.svelte";
-    import { CameraOrbit } from "./CameraOrbit.svelte";
+import { onDestroy, onMount } from "svelte";
+import { Camera } from "./Camera.svelte";
+import { CameraOrbit } from "./CameraOrbit.svelte";
 import { GpuRunner } from "./GpuRunner.svelte";
-    import { Draggable } from "@vaie/hui";
-    import ControlKeys from "./ControlKeys.svelte";
-    import { PI } from "./math";
-    import type { Vec3 } from "wgpu-matrix";
+import { Draggable } from "@vaie/hui";
+import ControlKeys from "./ControlKeys.svelte";
+import { PI } from "./math";
+import type { Vec3 } from "wgpu-matrix";
 
 let canvas = $state<HTMLCanvasElement | null>(null);
 

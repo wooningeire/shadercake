@@ -1,28 +1,23 @@
-import type { Camera } from "./Camera.svelte";
-import shaderSrc from "./shader.wgsl?raw";
+import shaderSrc from "./axes.wgsl?raw";
+import type { GpuUniformsManager } from "./GpuUniformsManager.svelte";
 
-export class RenderManager {
-    private readonly device: GPUDevice;
-    private readonly context: GPUCanvasContext;
-
+export class GpuAxesRenderManager {
     private readonly verts: GPUBuffer;
     private readonly colors: GPUBuffer;
-    private readonly uniforms: GPUBuffer;
     private readonly bindGroup: GPUBindGroup;
     private readonly renderPipeline: GPURenderPipeline;
 
     constructor({
         device,
-        context,
         format,
+        depthFormat,
+        uniformsManager,
     }: {
         device: GPUDevice,
-        context: GPUCanvasContext,
         format: GPUTextureFormat,
+        depthFormat: GPUTextureFormat,
+        uniformsManager: GpuUniformsManager,
     }) {
-        this.device = device;
-        this.context = context;
-
         const bindGroupLayout = device.createBindGroupLayout({
             label: "bind group layout",
             entries: [
@@ -67,14 +62,6 @@ export class RenderManager {
         this.colors = colors;
 
 
-        const uniforms = device.createBuffer({
-            label: "uniforms buffer",
-            size: 64,
-            usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-        });
-        this.uniforms = uniforms;
-
-
 
         const bindGroup = device.createBindGroup({
             label: "bind group",
@@ -82,7 +69,7 @@ export class RenderManager {
             entries: [
                 {
                     binding: 0,
-                    resource: uniforms,
+                    resource: uniformsManager.uniformsBuffer,
                 },
             ],
         });
@@ -149,60 +136,26 @@ export class RenderManager {
             depthStencil: {
                 depthWriteEnabled: true,
                 depthCompare: "less",
-                format: "depth32float",
+                format: depthFormat,
             },
         });
         this.renderPipeline = renderPipeline;
     }
 
+
     draw({
-        camera,
-        depthTextureView,
+        renderPassEncoder,
     }: {
-        camera: Camera,
-        depthTextureView: GPUTextureView,
+        renderPassEncoder: GPURenderPassEncoder,
     }) {
-        const commandEncoder = this.device.createCommandEncoder({
-            label: "command encoder",
-        });
-
-        const view = this.context.getCurrentTexture().createView({
-            label: "view",
-        })
-
-        this.device.queue.writeBuffer(this.uniforms, 0, camera.viewProjMat);
-
-        const renderPassEncoder = commandEncoder.beginRenderPass({
-            label: "render pass",
-            colorAttachments: [
-                {
-                    clearValue: {r: 0, g: 0, b: 0, a: 0},
-                    loadOp: "clear",
-                    storeOp: "store",
-                    view,
-                },
-            ],
-
-            depthStencilAttachment: {
-                depthClearValue: 1,
-                depthLoadOp: "clear",
-                depthStoreOp: "store",
-                view: depthTextureView,
-            },
-        });
-
         renderPassEncoder.setBindGroup(0, this.bindGroup);
         renderPassEncoder.setVertexBuffer(0, this.verts);
         renderPassEncoder.setVertexBuffer(1, this.colors);
         renderPassEncoder.setPipeline(this.renderPipeline);
         renderPassEncoder.draw(6);
-        renderPassEncoder.end();
-
-        this.device.queue.submit([commandEncoder.finish()]);
     }
 
     destroy() {
         this.verts.destroy();
-        this.uniforms.destroy();
     }
 }
