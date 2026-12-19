@@ -5,6 +5,7 @@ struct Uniforms {
     view_inv_mat: mat4x4f,
     aspect: f32,
     fov_y: f32,
+    ortho: u32,
 }
 
 struct VertOut {

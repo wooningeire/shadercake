@@ -1,11 +1,11 @@
 <script lang="ts">
-import { onDestroy, onMount } from "svelte";
+import { onDestroy, onMount, untrack } from "svelte";
 import { Camera } from "./Camera.svelte";
 import { CameraOrbit } from "./CameraOrbit.svelte";
 import { GpuRunner } from "./GpuRunner.svelte";
 import { Draggable } from "@vaie/hui";
 import ControlKeys from "./ControlKeys.svelte";
-import { PI } from "./math";
+import { clamp, PI } from "./math";
 import type { Vec3 } from "wgpu-matrix";
 
 let canvas = $state<HTMLCanvasElement | null>(null);
@@ -94,6 +94,14 @@ const addBlob = () => {
 
     blobs.push(blob);
 };
+
+let ortho = $state(false);
+$effect(() => {
+    void ortho;
+    untrack(() => {
+        camera.ortho = ortho;
+    });
+})
 </script>
 
 <main>
@@ -124,6 +132,12 @@ const addBlob = () => {
 
             onDrag={async ({ movement, button, pointerEvent }) => {
                 if (button !== 1) return;
+
+
+                if (!shift && ortho) {
+                    ortho = false;
+                }
+
             
                 if (!shift) {
                     orbit.turn(movement);
@@ -146,6 +160,13 @@ const addBlob = () => {
 
                     {onpointerdown}
                     onwheel={event => {
+                        if (shift) {
+                            const radiusChangeFac = 2 ** (event.deltaY * -0.001);
+
+                            orbit.radius *= radiusChangeFac;
+                            camera.fovY = 2 * Math.atan(Math.tan(camera.fovY / 2) / radiusChangeFac);
+                            return;
+                        }
                         orbit.radius *= 2 ** (event.deltaY * 0.001);
                     }}
                 ></canvas>
@@ -156,31 +177,37 @@ const addBlob = () => {
             <button onclick={() => {
                 orbit.lat = 0;
                 orbit.long = PI * 0.5;
+                ortho = true;
             }}>+X</button>
 
             <button onclick={() => {
                 orbit.lat = 0;
                 orbit.long = 0;
+                ortho = true;
             }}>+Y</button>
 
             <button onclick={() => {
                 orbit.lat = PI * -0.5;
                 orbit.long = 0;
+                ortho = true;
             }}>+Z</button>
 
             <button onclick={() => {
                 orbit.lat = 0;
                 orbit.long = PI * 1.5;
+                ortho = true;
             }}>-X</button>
 
             <button onclick={() => {
                 orbit.lat = 0;
                 orbit.long = PI;
+                ortho = true;
             }}>-Y</button>
 
             <button onclick={() => {
                 orbit.lat = PI * 0.5;
                 orbit.long = 0;
+                ortho = true;
             }}>-Z</button>
         </camera-controls>
     </canvas-container>

@@ -37,12 +37,12 @@ export class GpuAxesRenderManager {
             usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
         });
         device.queue.writeBuffer(verts, 0, new Float32Array([
-            -1, 0, 0,
-            3, 0, 0,
-            0, -1, 0,
-            0, 3, 0,
-            0, 0, -1,
-            0, 0, 3,
+            -2, 0, 0,
+            5, 0, 0,
+            0, -2, 0,
+            0, 5, 0,
+            0, 0, -2,
+            0, 0, 5,
         ]));
         this.verts = verts;
 

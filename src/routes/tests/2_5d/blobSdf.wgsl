@@ -5,6 +5,7 @@ struct Uniforms {
     view_inv_mat: mat4x4f,
     aspect: f32,
     fov_y: f32,
+    ortho: u32,
 }
 
 struct VertOut {
@@ -37,14 +38,26 @@ fn frag(
     var uv_square = in.uv;
     uv_square.x *= uniforms.aspect;
 
-    let ndc_ray_dir = vec4f(uv_square, -1, 0);
+    var ndc_ray_dir: vec4f;
+    var pos: vec3f;
+
+    if bool(uniforms.ortho) {
+        ndc_ray_dir = vec4f(0, 0, -1, 0);
+        pos = (uniforms.view_inv_mat * vec4f(uv_square * tan(uniforms.fov_y / 2), 0, 1)).xyz;
+    }
+    
+    else {
+        ndc_ray_dir = vec4f(uv_square * tan(uniforms.fov_y / 2), -1, 0);
+        pos = uniforms.view_inv_mat[3].xyz;
+    }
+
+
     let ray_dir = normalize((uniforms.view_inv_mat * ndc_ray_dir).xyz);
 
 
     const N_RAYMARCH_STEPS = 64u;
     
     var found = false;
-    var pos = uniforms.view_inv_mat[3].xyz;
     for (var i = 0u; i < N_RAYMARCH_STEPS; i++) {
         let distance = sdf(pos);
         pos += distance * ray_dir;
@@ -81,7 +94,7 @@ fn frag(
 
 
 fn sdf(pos: vec3f) -> f32 {
-    return length(pos) - 0.5;
+    return length(pos) - 1;
 }
 
 fn normal(pos: vec3f) -> vec3f {

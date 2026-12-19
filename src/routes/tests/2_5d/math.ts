@@ -10,3 +10,5 @@ export const mod = (a: number, b: number) => {
     }
     return remainder;
 };
+
+export const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
