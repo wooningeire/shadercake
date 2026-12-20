@@ -1,9 +1,14 @@
 import type { Vec3 } from "wgpu-matrix";
 import { PI } from "../math.ts";
+import { SvelteMap } from "svelte/reactivity";
 
 
 export class Bspline {
     readonly points: Vec3[] = $state([]);
+
+    constructor(points: Vec3[]) {
+        this.points = points;
+    }
 }
 
 export const orthoViews = {
@@ -48,7 +53,7 @@ export type OrthoView = typeof orthoViews[keyof typeof orthoViews];
 
 export class Polyblob {
     readonly id = crypto.randomUUID();
-    readonly views = new Map<OrthoView, Bspline>();
+    readonly views = new SvelteMap<OrthoView, Bspline>();
 
     label: string = $state()!;
 

@@ -64,6 +64,10 @@ $effect(() => {
     void ortho;
     untrack(() => {
         camera.ortho = ortho;
+
+        if (currentOrthoView === null) return;
+        orbit.lat = currentOrthoView.lat;
+        orbit.long = currentOrthoView.long;
     });
 });
 
