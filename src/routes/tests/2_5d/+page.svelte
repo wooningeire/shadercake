@@ -7,6 +7,8 @@ import { Draggable } from "@vaie/hui";
 import ControlKeys from "./ControlKeys.svelte";
 import { clamp, PI } from "./math";
 import type { Vec3 } from "wgpu-matrix";
+    import { orthoViews, Polyblob, type OrthoView } from "./polyblob/Polyblob.svelte";
+    import PolyblobListItem from "./polyblob/PolyblobListItem.svelte";
 
 let canvas = $state<HTMLCanvasElement | null>(null);
 
@@ -47,44 +49,16 @@ $effect(() => {
 let shift = $state(false);
 
 
-class Bspline {
-    readonly points: Vec3[] = $state([]);
-}
+const polyblobs = $state<Polyblob[]>([]);
 
-type View = {
-    radius: number,
-    lat: number,
-    long: number,
-    offset: Vec3,
-};
-
-class ViewDependentCurve {
-    readonly id = crypto.randomUUID();
-    viewX: Bspline | null = $state(null);
-    viewY: Bspline | null = $state(null);
-    viewZ: Bspline | null = $state(null);
-
-    label: string = $state()!;
-
-    constructor({
-        label,
-    }: {
-        label: string,
-    }) {
-        this.label = label;
-    }
-}
-
-const contours = $state<ViewDependentCurve[]>([]);
-
-const addContour = () => {
-    contours.push(new ViewDependentCurve({
+const addPolyblob = () => {
+    polyblobs.push(new Polyblob({
         label: "thingy",
     }));
 };
 
-
-let ortho = $state(false);
+let currentOrthoView: OrthoView | null = $state(null);
+const ortho = $derived(currentOrthoView !== null);
 
 $effect(() => {
     void ortho;
@@ -92,26 +66,23 @@ $effect(() => {
         camera.ortho = ortho;
     });
 });
+
+
 </script>
 
 <main>
     <!-- <textarea></textarea> -->
     <outline-panel>
         <outline-controls>
-            <button onclick={addContour}>add blob</button>
+            <button
+                onclick={addPolyblob}
+                disabled={!ortho}
+            >add polyblob</button>
         </outline-controls>
 
         <primitive-list>
-            {#each contours as contour (contour.id)}
-                <primitive-list-item>
-                    <contour-label>{contour.label}</contour-label>
-
-                    <contour-view-list>
-                        <contour-view>X <button>edit view pos</button> <button>edit world pos</button></contour-view>
-                        <contour-view>Y <button>edit view pos</button> <button>edit world pos</button></contour-view>
-                        <contour-view>Z <button>edit view pos</button> <button>edit world pos</button></contour-view>
-                    </contour-view-list>
-                </primitive-list-item>
+            {#each polyblobs as polyblob (polyblob.id)}
+                <PolyblobListItem {polyblob} />
             {/each}
         </primitive-list>
 
@@ -133,7 +104,7 @@ $effect(() => {
 
 
                 if (!shift && ortho) {
-                    ortho = false;
+                    currentOrthoView = null;
                 }
 
             
@@ -177,41 +148,12 @@ $effect(() => {
         </Draggable>
 
         <camera-controls>
-            <button onclick={() => {
-                orbit.lat = 0;
-                orbit.long = PI * 0.5;
-                ortho = true;
-            }}>+X</button>
-
-            <button onclick={() => {
-                orbit.lat = 0;
-                orbit.long = 0;
-                ortho = true;
-            }}>+Y</button>
-
-            <button onclick={() => {
-                orbit.lat = PI * -0.5;
-                orbit.long = 0;
-                ortho = true;
-            }}>+Z</button>
-
-            <button onclick={() => {
-                orbit.lat = 0;
-                orbit.long = PI * 1.5;
-                ortho = true;
-            }}>-X</button>
-
-            <button onclick={() => {
-                orbit.lat = 0;
-                orbit.long = PI;
-                ortho = true;
-            }}>-Y</button>
-
-            <button onclick={() => {
-                orbit.lat = PI * 0.5;
-                orbit.long = 0;
-                ortho = true;
-            }}>-Z</button>
+            <button onclick={() => currentOrthoView = orthoViews.facingPosX}>+X</button>
+            <button onclick={() => currentOrthoView = orthoViews.facingPosY}>+Y</button>
+            <button onclick={() => currentOrthoView = orthoViews.facingPosZ}>+Z</button>
+            <button onclick={() => currentOrthoView = orthoViews.facingNegX}>-X</button>
+            <button onclick={() => currentOrthoView = orthoViews.facingNegY}>-Y</button>
+            <button onclick={() => currentOrthoView = orthoViews.facingNegZ}>-Z</button>
         </camera-controls>
     </canvas-container>
 </main>
@@ -248,18 +190,6 @@ primitive-list {
     gap: 1em;
 }
 
-primitive-list-item {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.5em;
-}
-
-contour-view-list {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-}
 
 
 canvas-container {

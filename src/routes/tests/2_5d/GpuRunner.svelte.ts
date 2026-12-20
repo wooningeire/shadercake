@@ -144,9 +144,9 @@ export class GpuRunner {
         });
 
 
-        this.blobSdfRenderManager.draw({
-            renderPassEncoder,
-        });
+        // this.blobSdfRenderManager.draw({
+        //     renderPassEncoder,
+        // });
 
         this.axesRenderManager.draw({
             renderPassEncoder,

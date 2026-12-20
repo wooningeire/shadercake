@@ -1,0 +1,62 @@
+import type { Vec3 } from "wgpu-matrix";
+import { PI } from "../math.ts";
+
+
+export class Bspline {
+    readonly points: Vec3[] = $state([]);
+}
+
+export const orthoViews = {
+    facingPosX: {
+        label: "+x",
+        lat: 0,
+        long: PI * 0.5,
+    },
+    
+    facingNegX: {
+        label: "-x",
+        lat: 0,
+        long: PI * 1.5,
+    },
+
+    facingPosY: {
+        label: "+y",
+        lat: 0,
+        long: 0,
+    },
+
+    facingNegY: {
+        label: "-y",
+        lat: 0,
+        long: 0,
+    },
+
+    facingPosZ: {
+        label: "+z",
+        lat: PI * -0.5,
+        long: 0,
+    },
+
+    facingNegZ: {
+        label: "-z",
+        lat: PI * 0.5,
+        long: 0,
+    },
+};
+
+export type OrthoView = typeof orthoViews[keyof typeof orthoViews];
+
+export class Polyblob {
+    readonly id = crypto.randomUUID();
+    readonly views = new Map<OrthoView, Bspline>();
+
+    label: string = $state()!;
+
+    constructor({
+        label,
+    }: {
+        label: string,
+    }) {
+        this.label = label;
+    }
+}
