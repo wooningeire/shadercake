@@ -1,36 +1,25 @@
 <script lang="ts">
 import { onDestroy, onMount } from "svelte";
 import { Camera } from "./Camera.svelte";
-import { CameraOrbit } from "./CameraOrbit.svelte";
 import { GpuRunner } from "./GpuRunner.svelte";
-import { Draggable } from "@vaie/hui";
-import ControlKeys from "./ControlKeys.svelte";
 import { createBsplineTriangleStrip } from "./polyblob/bsplineStrip";
-import { orthoViews, Polyblob, type OrthoView } from "./polyblob/Polyblob.svelte";
+import { Bspline, orthoViews, Polyblob, type OrthoView } from "./polyblob/Polyblob.svelte";
 import PolyblobListItem from "./polyblob/PolyblobListItem.svelte";
-    import { SvelteMap } from "svelte/reactivity";
-    import { store } from "./Store.svelte";
-
-let canvas = $state<HTMLCanvasElement | null>(null);
+import { SvelteMap } from "svelte/reactivity";
+import { store } from "./Store.svelte";
+import OrbitCanvas from "./viewport/OrbitCanvas.svelte";
+import { OrbitCanvasState } from "./viewport/OrbitCanvasState.svelte";
+    import PolyblobView from "./polyblob/PolyblobView.svelte";
 
 let runner = $state<GpuRunner | null>(null);
 const abortController = new AbortController();
 
-const orbit = new CameraOrbit();
-const camera = new Camera({
-    controlScheme: orbit,
-    screenDims: {
-        width: () => 800,
-        height: () => 800,
-    },
-});
-
 
 onMount(async () => {
-    if (canvas === null) throw new TypeError();
+    if (mainCanvasState.canvas === null) throw new TypeError("canvas not loaded");
 
     runner = await GpuRunner.create({
-        canvas,
+        canvas: mainCanvasState.canvas,
         signal: abortController.signal,
     });
 });
@@ -41,7 +30,6 @@ onDestroy(() => {
 });
 
 
-let shift = $state(false);
 
 
 const polyblobs = $state(new SvelteMap<string, Polyblob>());
@@ -53,26 +41,41 @@ const addPolyblob = () => {
     polyblobs.set(polyblob.id, polyblob);
 };
 
-let currentOrthoView: OrthoView | null = $state.raw(null);
-const ortho = $derived(currentOrthoView !== null);
+const addView = () => {
+    if (store.selectedPolyblob === null) return;
+    if (mainCanvasState.currentOrthoView === null) return;
 
-$effect(() => {
-    camera.ortho = ortho;
+    const outline: [number, number][] = [
+        // top
+        [0.5, 0.75], [0.4, 0.8], [-0.4, 0.8],
+        // top left
+        [-0.5, 0.75], [-0.6, 0.7], [-0.7, 0.6],
+        // left
+        [-0.75, 0.5], [-0.8, 0.4], [-0.8, -0.4],
+        // bottom left
+        [-0.75, -0.5], [-0.7, -0.6], [-0.6, -0.7],
+        // bottom
+        [-0.5, -0.75], [-0.4, -0.8], [0.4, -0.8],
+        // bottom right
+        [0.5, -0.75], [0.6, -0.7], [0.7, -0.6],
+        // right
+        [0.75, -0.5], [0.8, -0.4], [0.8, 0.4],
+        // top right
+        [0.75, 0.5], [0.7, 0.6], [0.6, 0.7],
+    ];
 
-    if (currentOrthoView !== null) {
-        orbit.lat = currentOrthoView.lat;
-        orbit.long = currentOrthoView.long;
-    }
-});
+    store.selectedPolyblob.views.set(mainCanvasState.currentOrthoView, new Bspline(
+        outline.map(([horizontal, vertical]) => new Float32Array([horizontal, vertical, 0])),
+    ));
+};
+
 
 const bsplineStrips = $derived.by(() => {
     const strips: Float32Array<ArrayBuffer>[] = [];
 
     for (const polyblob of polyblobs.values()) {
         for (const [orthoView, spline] of polyblob.views) {
-            if (currentOrthoView === null || currentOrthoView === orthoView) {
-                strips.push(createBsplineTriangleStrip(spline.points, orthoView));
-            }
+            strips.push(createBsplineTriangleStrip(spline.points, orthoView));
         }
     }
 
@@ -80,23 +83,30 @@ const bsplineStrips = $derived.by(() => {
 });
 
 $effect(() => {
+    if (mainCanvasState === null) return;
+
     runner?.draw({
-        camera,
+        camera: mainCanvasState.camera,
         bsplineStrips,
     });
 });
 
 
+const mainCanvasState = new OrbitCanvasState();
+const setMainCanvasOrhtoView = (view: OrthoView) => {
+    if (mainCanvasState === null) return;
+
+    mainCanvasState.currentOrthoView = view;
+};
 </script>
 
 <main>
-    <!-- <textarea></textarea> -->
     <outline-panel>
-        <outline-controls>
-            <button onclick={addPolyblob}>add polyblob</button>
-        </outline-controls>
-
         <primitive-list>
+            <h3>polyblobs</h3>
+
+            <button onclick={addPolyblob}>add polyblob</button>
+
             {#each polyblobs.values() as polyblob (polyblob.id)}
                 <PolyblobListItem {polyblob} />
             {:else}
@@ -107,9 +117,19 @@ $effect(() => {
         <!-- <textarea></textarea> -->
 
         <polyblob-views>
+            <h3>views</h3>
+
+            <button
+                onclick={addView}
+                disabled={store.selectedPolyblob === null || mainCanvasState.currentOrthoView === null}
+            >add view</button>
+
             {#if store.selectedPolyblob !== null}
-                {#each store.selectedPolyblob.views.values() as view}
-                    views on the selected polyblob will appear here
+                {#each store.selectedPolyblob.views as [view, bspline]}
+                    <PolyblobView
+                        {bspline}
+                        {view}
+                    />
                 {:else}
                     no views on this polyblob yet
                 {/each}
@@ -119,71 +139,17 @@ $effect(() => {
         </polyblob-views>
     </outline-panel>
 
-    <ControlKeys bind:shift />
 
     <canvas-container>
-        <Draggable
-            onDown={({ button, pointerEvent }) => {
-                if (button !== 1) return;
-
-                canvas?.requestPointerLock();
-            }}
-
-            onDrag={async ({ movement, button, pointerEvent }) => {
-                if (button !== 1) return;
-
-
-                if (!shift && ortho) {
-                    currentOrthoView = null;
-                }
-
-            
-                if (!shift) {
-                    orbit.turn(movement);
-                } else {
-                    orbit.pan(movement);
-                }
-
-                pointerEvent.preventDefault();
-            }}
-
-            onUp={({ pointerEvent }) => {
-                document.exitPointerLock();
-            }}
-        >
-            {#snippet dragTarget({ onpointerdown })}
-                <canvas
-                    width={600}
-                    height={600}
-                    bind:this={canvas}
-
-                    {onpointerdown}
-                    onwheel={event => {
-                        if (shift && !ortho) {
-                            const radiusChangeFac = 2 ** (event.deltaY * -0.001);
-
-                            orbit.radius *= radiusChangeFac;
-                            camera.fovY = 2 * Math.atan(Math.tan(camera.fovY / 2) / radiusChangeFac);
-                            return;
-                        }
-
-                        if (ortho) {
-                            camera.orthoHeightY *= 2 ** (event.deltaY * 0.001);
-                        } else {
-                            orbit.radius *= 2 ** (event.deltaY * 0.001);
-                        }
-                    }}
-                ></canvas>
-            {/snippet}
-        </Draggable>
+        <OrbitCanvas canvasState={mainCanvasState} />
 
         <camera-controls>
-            <button onclick={() => currentOrthoView = orthoViews.facingPosX}>+X</button>
-            <button onclick={() => currentOrthoView = orthoViews.facingPosY}>+Y</button>
-            <button onclick={() => currentOrthoView = orthoViews.facingPosZ}>+Z</button>
-            <button onclick={() => currentOrthoView = orthoViews.facingNegX}>-X</button>
-            <button onclick={() => currentOrthoView = orthoViews.facingNegY}>-Y</button>
-            <button onclick={() => currentOrthoView = orthoViews.facingNegZ}>-Z</button>
+            <button onclick={() => setMainCanvasOrhtoView(orthoViews.facingPosX)}>+X</button>
+            <button onclick={() => setMainCanvasOrhtoView(orthoViews.facingPosY)}>+Y</button>
+            <button onclick={() => setMainCanvasOrhtoView(orthoViews.facingPosZ)}>+Z</button>
+            <button onclick={() => setMainCanvasOrhtoView(orthoViews.facingNegX)}>-X</button>
+            <button onclick={() => setMainCanvasOrhtoView(orthoViews.facingNegY)}>-Y</button>
+            <button onclick={() => setMainCanvasOrhtoView(orthoViews.facingNegZ)}>-Z</button>
         </camera-controls>
     </canvas-container>
 </main>
@@ -217,10 +183,10 @@ outline-panel {
     gap: 1em;
 }
 
-primitive-list {
+primitive-list,
+polyblob-views {
     display: flex;
     flex-direction: column;
-    align-items: stretch;
     gap: 0.5em;
 }
 
@@ -231,11 +197,6 @@ canvas-container {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-}
-
-canvas {
-    background: oklch(0.25 0.08 300 / 0.25);
-    touch-action: none;
 }
 
 camera-controls {
