@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { store } from "../Store.svelte";
 import { Bspline, type OrthoView, type Polyblob } from "./Polyblob.svelte";
 
 let {

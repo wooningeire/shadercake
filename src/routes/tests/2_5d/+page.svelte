@@ -8,6 +8,8 @@ import ControlKeys from "./ControlKeys.svelte";
 import { createBsplineTriangleStrip } from "./polyblob/bsplineStrip";
 import { orthoViews, Polyblob, type OrthoView } from "./polyblob/Polyblob.svelte";
 import PolyblobListItem from "./polyblob/PolyblobListItem.svelte";
+    import { SvelteMap } from "svelte/reactivity";
+    import { store } from "./Store.svelte";
 
 let canvas = $state<HTMLCanvasElement | null>(null);
 
@@ -42,12 +44,13 @@ onDestroy(() => {
 let shift = $state(false);
 
 
-const polyblobs = $state<Polyblob[]>([]);
+const polyblobs = $state(new SvelteMap<string, Polyblob>());
 
 const addPolyblob = () => {
-    polyblobs.push(new Polyblob({
+    const polyblob = new Polyblob({
         label: "thingy",
-    }));
+    });
+    polyblobs.set(polyblob.id, polyblob);
 };
 
 let currentOrthoView: OrthoView | null = $state.raw(null);
@@ -65,7 +68,7 @@ $effect(() => {
 const bsplineStrips = $derived.by(() => {
     const strips: Float32Array<ArrayBuffer>[] = [];
 
-    for (const polyblob of polyblobs) {
+    for (const polyblob of polyblobs.values()) {
         for (const [orthoView, spline] of polyblob.views) {
             if (currentOrthoView === null || currentOrthoView === orthoView) {
                 strips.push(createBsplineTriangleStrip(spline.points, orthoView));
@@ -90,19 +93,30 @@ $effect(() => {
     <!-- <textarea></textarea> -->
     <outline-panel>
         <outline-controls>
-            <button
-                onclick={addPolyblob}
-                disabled={!ortho}
-            >add polyblob</button>
+            <button onclick={addPolyblob}>add polyblob</button>
         </outline-controls>
 
         <primitive-list>
-            {#each polyblobs as polyblob (polyblob.id)}
+            {#each polyblobs.values() as polyblob (polyblob.id)}
                 <PolyblobListItem {polyblob} />
+            {:else}
+                no polyblobs yet in this scene
             {/each}
         </primitive-list>
 
-        <textarea></textarea>
+        <!-- <textarea></textarea> -->
+
+        <polyblob-views>
+            {#if store.selectedPolyblob !== null}
+                {#each store.selectedPolyblob.views.values() as view}
+                    views on the selected polyblob will appear here
+                {:else}
+                    no views on this polyblob yet
+                {/each}
+            {:else}
+                no polyblob is being viewed
+            {/if}
+        </polyblob-views>
     </outline-panel>
 
     <ControlKeys bind:shift />
@@ -139,8 +153,8 @@ $effect(() => {
         >
             {#snippet dragTarget({ onpointerdown })}
                 <canvas
-                    width={800}
-                    height={800}
+                    width={600}
+                    height={600}
                     bind:this={canvas}
 
                     {onpointerdown}
@@ -197,13 +211,17 @@ outline-panel {
     flex-basis: 0;
     flex-grow: 1;
     flex-shrink: 1;
+
+    display: flex;
+    flex-direction: column;
+    gap: 1em;
 }
 
 primitive-list {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 1em;
+    gap: 0.5em;
 }
 
 
