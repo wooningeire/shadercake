@@ -9,28 +9,29 @@ let {
     orthoView: OrthoView,
 } = $props();
 
-const asBspline = (points: [number, number, number][]) => new Bspline(points.map(point => new Float32Array(point)));
-
 const createView = () => {
-    polyblob.views.set(orthoView, asBspline([
+    const outline: [number, number][] = [
         // top
-        [0.5, 0, 0.75], [0.4, 0, 0.8], [-0.4, 0, 0.8],
+        [0.5, 0.75], [0.4, 0.8], [-0.4, 0.8],
         // top left
-        [-0.5, 0, 0.75], [-0.6, 0, 0.7], [-0.7, 0, 0.6],
+        [-0.5, 0.75], [-0.6, 0.7], [-0.7, 0.6],
         // left
-        [-0.75, 0, 0.5], [-0.8, 0, 0.4], [-0.8, 0, -0.4],
+        [-0.75, 0.5], [-0.8, 0.4], [-0.8, -0.4],
         // bottom left
-        [-0.75, 0, -0.5], [-0.7, 0, -0.6], [-0.6, 0, -0.7],
+        [-0.75, -0.5], [-0.7, -0.6], [-0.6, -0.7],
         // bottom
-        [-0.5, 0, -0.75], [-0.4, 0, -0.8], [0.4, 0, -0.8],
+        [-0.5, -0.75], [-0.4, -0.8], [0.4, -0.8],
         // bottom right
-        [0.5, 0, -0.75], [0.6, 0, -0.7], [0.7, 0, -0.6],
+        [0.5, -0.75], [0.6, -0.7], [0.7, -0.6],
         // right
-        [0.75, 0, -0.5], [0.8, 0, -0.4], [0.8, 0, 0.4],
+        [0.75, -0.5], [0.8, -0.4], [0.8, 0.4],
         // top right
-        [0.75, 0, 0.5], [0.7, 0, 0.6], [0.6, 0, 0.7],
-        [0.5, 0, 0.75], 
-    ]));
+        [0.75, 0.5], [0.7, 0.6], [0.6, 0.7],
+    ];
+
+    polyblob.views.set(orthoView, new Bspline(
+        outline.map(([horizontal, vertical]) => new Float32Array([horizontal, vertical, 0])),
+    ));
 };
 
 const deleteView = () => {

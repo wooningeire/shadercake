@@ -1,14 +1,13 @@
 <script lang="ts">
-import { onDestroy, onMount, untrack } from "svelte";
+import { onDestroy, onMount } from "svelte";
 import { Camera } from "./Camera.svelte";
 import { CameraOrbit } from "./CameraOrbit.svelte";
 import { GpuRunner } from "./GpuRunner.svelte";
 import { Draggable } from "@vaie/hui";
 import ControlKeys from "./ControlKeys.svelte";
-import { clamp, PI } from "./math";
-import type { Vec3 } from "wgpu-matrix";
-    import { orthoViews, Polyblob, type OrthoView } from "./polyblob/Polyblob.svelte";
-    import PolyblobListItem from "./polyblob/PolyblobListItem.svelte";
+import { createBsplineTriangleStrip } from "./polyblob/bsplineStrip";
+import { orthoViews, Polyblob, type OrthoView } from "./polyblob/Polyblob.svelte";
+import PolyblobListItem from "./polyblob/PolyblobListItem.svelte";
 
 let canvas = $state<HTMLCanvasElement | null>(null);
 
@@ -40,12 +39,6 @@ onDestroy(() => {
 });
 
 
-$effect(() => {
-    runner?.draw({
-        camera,
-    });
-});
-
 let shift = $state(false);
 
 
@@ -57,17 +50,36 @@ const addPolyblob = () => {
     }));
 };
 
-let currentOrthoView: OrthoView | null = $state(null);
+let currentOrthoView: OrthoView | null = $state.raw(null);
 const ortho = $derived(currentOrthoView !== null);
 
 $effect(() => {
-    void ortho;
-    untrack(() => {
-        camera.ortho = ortho;
+    camera.ortho = ortho;
 
-        if (currentOrthoView === null) return;
+    if (currentOrthoView !== null) {
         orbit.lat = currentOrthoView.lat;
         orbit.long = currentOrthoView.long;
+    }
+});
+
+const bsplineStrips = $derived.by(() => {
+    const strips: Float32Array<ArrayBuffer>[] = [];
+
+    for (const polyblob of polyblobs) {
+        for (const [orthoView, spline] of polyblob.views) {
+            if (currentOrthoView === null || currentOrthoView === orthoView) {
+                strips.push(createBsplineTriangleStrip(spline.points, orthoView));
+            }
+        }
+    }
+
+    return strips;
+});
+
+$effect(() => {
+    runner?.draw({
+        camera,
+        bsplineStrips,
     });
 });
 

@@ -1,3 +1,5 @@
+import { mat4 } from "wgpu-matrix";
+
 export const PI = Math.PI;
 export const REV = 2 * PI;
 export const PI_2 = PI / 2;
@@ -12,3 +14,4 @@ export const mod = (a: number, b: number) => {
 };
 
 export const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+

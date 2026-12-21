@@ -1,10 +1,14 @@
-import shaderSrc from "./blobSdf.wgsl?raw";
+import shaderSrc from "./bspline.wgsl?raw";
 import type { GpuUniformsManager } from "./GpuUniformsManager.svelte";
 
+const BYTES_PER_VERTEX = 3 * Float32Array.BYTES_PER_ELEMENT;
+
+
 export class GpuBsplineRenderManager {
-    private readonly verts: GPUBuffer;
+    private readonly device: GPUDevice;
     private readonly bindGroup: GPUBindGroup;
     private readonly renderPipeline: GPURenderPipeline;
+    private vertexBuffer: GPUBuffer | null = null;
 
 
     constructor({
@@ -18,12 +22,14 @@ export class GpuBsplineRenderManager {
         depthFormat: GPUTextureFormat,
         uniformsManager: GpuUniformsManager,
     }) {
+        this.device = device;
+
         const bindGroupLayout = device.createBindGroupLayout({
-            label: "bind group layout",
+            label: "B-spline bind group layout",
             entries: [
                 {
                     binding: 0,
-                    visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+                    visibility: GPUShaderStage.VERTEX,
                     buffer: {
                         type: "uniform",
                     },
@@ -31,21 +37,8 @@ export class GpuBsplineRenderManager {
             ],
         });
 
-        const verts = device.createBuffer({
-            label: "verts buffer",
-            size: 24,
-            usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
-        });
-        device.queue.writeBuffer(verts, 0, new Float32Array([
-            -1, -1,
-            3, -1,
-            -1, 3,
-        ]));
-        this.verts = verts;
-
-
         const bindGroup = device.createBindGroup({
-            label: "bind group",
+            label: "B-spline bind group",
             layout: bindGroupLayout,
             entries: [
                 {
@@ -57,17 +50,17 @@ export class GpuBsplineRenderManager {
         this.bindGroup = bindGroup;
 
         const module = device.createShaderModule({
-            label: "module",
+            label: "B-spline shader",
             code: shaderSrc,
         });
 
         const renderPipelineLayout = device.createPipelineLayout({
-            label: "render pipeline layout",
+            label: "B-spline render pipeline layout",
             bindGroupLayouts: [bindGroupLayout],
         });
 
         const renderPipeline = device.createRenderPipeline({
-            label: "render pipeline",
+            label: "B-spline render pipeline",
             layout: renderPipelineLayout,
 
             vertex: {
@@ -79,10 +72,10 @@ export class GpuBsplineRenderManager {
                             {
                                 shaderLocation: 0,
                                 offset: 0,
-                                format: "float32x2",
+                                format: "float32x3",
                             },
                         ],
-                        arrayStride: 8,
+                        arrayStride: BYTES_PER_VERTEX,
                         stepMode: "vertex",
                     },
                 ],
@@ -99,12 +92,12 @@ export class GpuBsplineRenderManager {
             },
 
             primitive: {
-                topology: "triangle-list",
+                topology: "triangle-strip",
             },
 
             depthStencil: {
                 depthWriteEnabled: true,
-                depthCompare: "less",
+                depthCompare: "less-equal",
                 format: depthFormat,
             },
         });
@@ -112,18 +105,51 @@ export class GpuBsplineRenderManager {
     }
 
 
+    private resizeIfLarger(strips: readonly Float32Array<ArrayBuffer>[]) {
+        let nRequiredBytes = 0;
+        for (const strip of strips) {
+            nRequiredBytes += strip.byteLength;
+        }
+
+
+        if (nRequiredBytes === 0) return this.vertexBuffer;
+        if (this.vertexBuffer !== null && this.vertexBuffer.size >= nRequiredBytes) return;
+        
+        
+        this.vertexBuffer?.destroy();
+        this.vertexBuffer = this.device.createBuffer({
+            label: "B-spline vertices",
+            size: nRequiredBytes,
+            usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+        });
+    }
+
+
     draw({
         renderPassEncoder,
+        strips,
     }: {
         renderPassEncoder: GPURenderPassEncoder,
+        strips: readonly Float32Array<ArrayBuffer>[],
     }) {
+        this.resizeIfLarger(strips);
+
         renderPassEncoder.setBindGroup(0, this.bindGroup);
-        renderPassEncoder.setVertexBuffer(0, this.verts);
+        renderPassEncoder.setVertexBuffer(0, this.vertexBuffer);
         renderPassEncoder.setPipeline(this.renderPipeline);
-        renderPassEncoder.draw(3);
+
+        let stripStartVertexIndex = 0;
+        for (const strip of strips) {
+            if (strip.length === 0) continue;
+
+            const nVerticesInSegment = strip.byteLength / BYTES_PER_VERTEX;
+            this.device.queue.writeBuffer(this.vertexBuffer!, stripStartVertexIndex * BYTES_PER_VERTEX, strip);
+            renderPassEncoder.draw(nVerticesInSegment, 1, stripStartVertexIndex);
+            stripStartVertexIndex += nVerticesInSegment;
+        }
     }
 
     destroy() {
-        this.verts.destroy();
+        this.vertexBuffer?.destroy();
     }
 }

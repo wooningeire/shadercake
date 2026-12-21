@@ -4,6 +4,7 @@ import { SvelteMap } from "svelte/reactivity";
 
 
 export class Bspline {
+    // Control points are in view space: screen right, screen up, and camera depth.
     readonly points: Vec3[] = $state([]);
 
     constructor(points: Vec3[]) {
@@ -33,7 +34,7 @@ export const orthoViews = {
     facingNegY: {
         label: "-y",
         lat: 0,
-        long: 0,
+        long: PI,
     },
 
     facingPosZ: {

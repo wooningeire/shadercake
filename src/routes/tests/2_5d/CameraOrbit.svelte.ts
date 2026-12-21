@@ -7,6 +7,12 @@ type Point = { x: number; y: number };
 
 const ORBIT_CONTROL_SCALE = 0.005;
 
+export const orbitOrientation = (lat: number, long: number) => mat4.mul(
+    mat4.rotationZ(-long),
+    mat4.rotationX(-lat + PI_2),
+);
+
+
 export class CameraOrbit implements CameraControlScheme {
     radius = $state(3);
     lat = $state(PI / 6);
@@ -14,10 +20,7 @@ export class CameraOrbit implements CameraControlScheme {
     
     offset = $state(vec3.fromValues(0, 0, 0));
 
-    readonly orientation = $derived(mat4.mul(
-        mat4.rotationZ(-this.long),
-        mat4.rotationX(-this.lat + PI_2),
-    ));
+    readonly orientation = $derived(orbitOrientation(this.lat, this.long));
 
     readonly pos = $derived(vec3.add(
         vec3.transformMat4(vec3.fromValues(0, 0, this.radius), this.orientation),

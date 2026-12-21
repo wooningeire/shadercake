@@ -1,7 +1,7 @@
 import type { Camera } from "./Camera.svelte";
 import { GpuAxesRenderManager } from "./GpuAxesRenderManager.svelte";
 import { GpuUniformsManager } from "./GpuUniformsManager.svelte";
-import { GpuBlobSdfRenderManager } from "./GpuBlobSdfRenderManager.svelte";
+import { GpuBsplineRenderManager } from "./GpuBsplineRenderManager.svelte";
 
 export class GpuRunner {
     private readonly canvas: HTMLCanvasElement;
@@ -11,7 +11,7 @@ export class GpuRunner {
 
     private readonly uniformsManager: GpuUniformsManager;
     private readonly axesRenderManager: GpuAxesRenderManager;
-    private readonly blobSdfRenderManager: GpuBlobSdfRenderManager;
+    private readonly bsplineRenderManager: GpuBsplineRenderManager;
 
     private constructor({
         canvas,
@@ -20,7 +20,7 @@ export class GpuRunner {
         depthTexture,
         uniformsManager,
         axesRenderManager,
-        blobSdfRenderManager,
+        bsplineRenderManager,
     }: {
         canvas: HTMLCanvasElement,
         device: GPUDevice,
@@ -28,7 +28,7 @@ export class GpuRunner {
         depthTexture: GPUTexture,
         uniformsManager: GpuUniformsManager,
         axesRenderManager: GpuAxesRenderManager,
-        blobSdfRenderManager: GpuBlobSdfRenderManager,
+        bsplineRenderManager: GpuBsplineRenderManager,
     }) {
         this.canvas = canvas;
         this.device = device;
@@ -36,7 +36,7 @@ export class GpuRunner {
         this.depthTexture = depthTexture;
         this.uniformsManager = uniformsManager;
         this.axesRenderManager = axesRenderManager;
-        this.blobSdfRenderManager = blobSdfRenderManager;
+        this.bsplineRenderManager = bsplineRenderManager;
     }
 
 
@@ -85,7 +85,7 @@ export class GpuRunner {
             uniformsManager,
         });
 
-        const blobSdfRenderManager = new GpuBlobSdfRenderManager({
+        const bsplineRenderManager = new GpuBsplineRenderManager({
             device,
             format,
             depthFormat,
@@ -100,14 +100,16 @@ export class GpuRunner {
             depthTexture,
             uniformsManager,
             axesRenderManager,
-            blobSdfRenderManager,
+            bsplineRenderManager,
         });
     }
 
     draw({
         camera,
+        bsplineStrips,
     }: {
         camera: Camera,
+        bsplineStrips: readonly Float32Array<ArrayBuffer>[],
     }) {
         const depthTextureView = this.depthTexture.createView({
             label: "depth view",
@@ -142,7 +144,7 @@ export class GpuRunner {
                 view: depthTextureView,
             },
         });
-
+        
 
         // this.blobSdfRenderManager.draw({
         //     renderPassEncoder,
@@ -150,6 +152,11 @@ export class GpuRunner {
 
         this.axesRenderManager.draw({
             renderPassEncoder,
+        });
+
+        this.bsplineRenderManager.draw({
+            renderPassEncoder,
+            strips: bsplineStrips,
         });
 
         renderPassEncoder.end();
@@ -161,6 +168,7 @@ export class GpuRunner {
     destroy() {
         this.uniformsManager.destroy();
         this.axesRenderManager.destroy();
+        this.bsplineRenderManager.destroy();
 
         this.context.unconfigure();
         this.device.destroy();
