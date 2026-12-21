@@ -6,8 +6,12 @@ import { OrbitCanvasState } from "./OrbitCanvasState.svelte";
 
 let {
     canvasState = $bindable(),
+    width = 100,
+    height = 100
 }: {
     canvasState: OrbitCanvasState,
+    width?: number,
+    height?: number,
 } = $props();
 
 
@@ -59,8 +63,8 @@ let shift = $state(false);
 >
     {#snippet dragTarget({ onpointerdown })}
         <canvas
-            width={600}
-            height={600}
+            {width}
+            {height}
             bind:this={canvasState.canvas}
 
             {onpointerdown}

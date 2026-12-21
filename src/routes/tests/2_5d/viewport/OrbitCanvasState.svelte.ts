@@ -11,8 +11,8 @@ export class OrbitCanvasState {
     readonly camera = new Camera({
         controlScheme: this.orbit,
         screenDims: {
-            width: () => 600,
-            height: () => 600,
+            width: () => this.canvas?.width ?? 1,
+            height: () => this.canvas?.height ?? 1,
         },
     });
 }

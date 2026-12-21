@@ -35,15 +35,24 @@ onDestroy(() => {
 const polyblobs = $state(new SvelteMap<string, Polyblob>());
 
 const addPolyblob = () => {
+    let id: string;
+    do {
+        id = crypto.randomUUID();
+    } while (polyblobs.has(id));
+
     const polyblob = new Polyblob({
-        label: "thingy",
+        id,
+        label: id,
     });
-    polyblobs.set(polyblob.id, polyblob);
+    polyblobs.set(id, polyblob);
+
+    store.selectedPolyblob = polyblob;
 };
 
 const addView = () => {
     if (store.selectedPolyblob === null) return;
     if (mainCanvasState.currentOrthoView === null) return;
+    if (store.selectedPolyblob.views.has(mainCanvasState.currentOrthoView)) return;
 
     const outline: [number, number][] = [
         // top
@@ -110,7 +119,7 @@ const setMainCanvasOrhtoView = (view: OrthoView) => {
             {#each polyblobs.values() as polyblob (polyblob.id)}
                 <PolyblobListItem {polyblob} />
             {:else}
-                no polyblobs yet in this scene
+                <notice->no polyblobs yet in this scene</notice->
             {/each}
         </primitive-list>
 
@@ -125,23 +134,31 @@ const setMainCanvasOrhtoView = (view: OrthoView) => {
             >add view</button>
 
             {#if store.selectedPolyblob !== null}
+                {#if mainCanvasState.currentOrthoView === null}
+                    <notice->select an ortho camera angle before adding a view</notice->
+                {/if}
+
                 {#each store.selectedPolyblob.views as [view, bspline]}
                     <PolyblobView
                         {bspline}
                         {view}
                     />
                 {:else}
-                    no views on this polyblob yet
+                    <notice->no views on this polyblob yet</notice->
                 {/each}
             {:else}
-                no polyblob is being viewed
+                <notice->no polyblob is being viewed</notice->
             {/if}
         </polyblob-views>
     </outline-panel>
 
 
     <canvas-container>
-        <OrbitCanvas canvasState={mainCanvasState} />
+        <OrbitCanvas
+            canvasState={mainCanvasState}
+            width={600}
+            height={600}
+        />
 
         <camera-controls>
             <button onclick={() => setMainCanvasOrhtoView(orthoViews.facingPosX)}>+X</button>
@@ -188,6 +205,7 @@ polyblob-views {
     display: flex;
     flex-direction: column;
     gap: 0.5em;
+    align-items: flex-start;
 }
 
 

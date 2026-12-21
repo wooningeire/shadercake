@@ -53,16 +53,19 @@ export const orthoViews = {
 export type OrthoView = typeof orthoViews[keyof typeof orthoViews];
 
 export class Polyblob {
-    readonly id = crypto.randomUUID();
+    readonly id: string;
     readonly views = new SvelteMap<OrthoView, Bspline>();
 
     label: string = $state()!;
 
     constructor({
+        id,
         label,
     }: {
+        id: string,
         label: string,
     }) {
+        this.id = id;
         this.label = label;
     }
 }
