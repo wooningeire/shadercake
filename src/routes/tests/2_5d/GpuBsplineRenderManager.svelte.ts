@@ -105,7 +105,7 @@ export class GpuBsplineRenderManager {
     }
 
 
-    private resizeIfLarger(strips: readonly Float32Array<ArrayBuffer>[]) {
+    private resizeIfLarger(strips: Float32Array[]) {
         let nRequiredBytes = 0;
         for (const strip of strips) {
             nRequiredBytes += strip.byteLength;
@@ -130,7 +130,7 @@ export class GpuBsplineRenderManager {
         strips,
     }: {
         renderPassEncoder: GPURenderPassEncoder,
-        strips: readonly Float32Array<ArrayBuffer>[],
+        strips: Float32Array[],
     }) {
         this.resizeIfLarger(strips);
 

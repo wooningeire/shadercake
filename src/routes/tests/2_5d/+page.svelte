@@ -2,7 +2,7 @@
 import { onDestroy, onMount } from "svelte";
 import { GpuRunner } from "./GpuRunner.svelte";
 import { createBsplineTriangleStrip } from "./polyblob/sampleClosedBspline";
-import { createMeshFromViews } from "./polyblob/createMeshFromViews";
+import { createMeshFromViews, type MeshStrip } from "./polyblob/createMeshFromViews";
 import { Bspline, orthoViews, Polyblob, type OrthoView } from "./polyblob/Polyblob.svelte";
 import PolyblobListItem from "./polyblob/PolyblobListItem.svelte";
 import { SvelteMap } from "svelte/reactivity";
@@ -92,15 +92,23 @@ const bsplineStrips = $derived.by(() => {
     const strips: Float32Array<ArrayBuffer>[] = [];
 
     for (const polyblob of polyblobs.values()) {
-        const negativeX = polyblob.views.get(orthoViews.facingNegX);
-        const negativeY = polyblob.views.get(orthoViews.facingNegY);
-        if (negativeX && negativeY) {
-            strips.push(...createMeshFromViews(negativeX.points, negativeY.points));
-        }
-
         for (const [orthoView, spline] of polyblob.views) {
             strips.push(createBsplineTriangleStrip(spline.points, orthoView));
         }
+    }
+
+    return strips;
+});
+
+const meshStrips = $derived.by(() => {
+    const strips: MeshStrip[] = [];
+
+    for (const polyblob of polyblobs.values()) {
+        const negXView = polyblob.views.get(orthoViews.facingNegX);
+        const negYView = polyblob.views.get(orthoViews.facingNegY);
+        if (negXView === undefined || negYView === undefined) continue;
+
+        strips.push(...createMeshFromViews(negXView.points, negYView.points));
     }
 
     return strips;
@@ -112,6 +120,7 @@ $effect(() => {
     runner?.draw({
         camera: mainCanvasState.camera,
         bsplineStrips,
+        meshStrips,
     });
 });
 

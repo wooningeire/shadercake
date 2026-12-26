@@ -1,15 +1,20 @@
-import type { Vec3 } from "wgpu-matrix";
+import { vec3, type Vec3 } from "wgpu-matrix";
 import { sampleClosedBspline } from "./sampleClosedBspline";
 import { lerp, REV } from "../math";
 
 const N_MESH_HEIGHT_SEGMENTS = 32;
 const N_RING_SEGMENTS = 32;
 
+export type MeshStrip = {
+    vertices: Float32Array<ArrayBuffer>,
+    normals: Float32Array<ArrayBuffer>,
+};
+
 
 export const createMeshFromViews = (
     negXPoints: readonly Vec3[],
     negYPoints: readonly Vec3[],
-) => {
+): MeshStrip[] => {
     if (negXPoints.length < 4 || negYPoints.length < 4) return [];
 
 
@@ -20,7 +25,13 @@ export const createMeshFromViews = (
     if (zBounds.bottomZ >= zBounds.topZ) return [];
 
     const ringVerts = createRingVerts(sideSamples, frontSamples, zBounds);
-    return createTriangleStripVerts(ringVerts);
+    const vertexStrips = createTriangleStripVerts(ringVerts);
+    const normalStrips = createTriangleStripVerts(createRingNormals(ringVerts));
+
+    return vertexStrips.map((vertices, index) => ({
+        vertices,
+        normals: normalStrips[index],
+    }));
 };
 
 
@@ -133,4 +144,48 @@ const createTriangleStripVerts = (ringVerts: ReturnType<typeof createRingVerts>)
         triangleStripVerts.push(strip);
     }
     return triangleStripVerts;
-}
+};
+
+
+const createRingNormals = (rings: Float32Array[]) => {
+    const ringTangent = vec3.create();
+    const verticalTangent = vec3.create();
+    const normal = vec3.create();
+
+    return rings.map((ringVerts, ringIndex) => {
+        const lower = rings[Math.max(0, ringIndex - 1)];
+        const upper = rings[Math.min(rings.length - 1, ringIndex + 1)];
+        const normals = new Float32Array(ringVerts.length);
+
+        for (let point = 0; point < N_RING_SEGMENTS; point++) {
+            const previous = (point + N_RING_SEGMENTS - 1) % N_RING_SEGMENTS * 3;
+            const next = (point + 1) % N_RING_SEGMENTS * 3;
+            const offset = point * 3;
+
+            vec3.subtract(
+                ringVerts.subarray(next, next + 3),
+                ringVerts.subarray(previous, previous + 3),
+                ringTangent,
+            );
+            vec3.subtract(
+                upper.subarray(offset, offset + 3),
+                lower.subarray(offset, offset + 3),
+                verticalTangent,
+            );
+            vec3.cross(ringTangent, verticalTangent, normal);
+
+            const length = Math.hypot(...normal);
+            if (length > 0) {
+                vec3.scale(normal, 1 / length, normal);
+            } else {
+                // this ring is likely at a pole
+                vec3.set(0, 0, ringIndex === 0 ? -1 : 1, normal);
+            }
+
+            normals.set(normal, offset);
+        }
+
+        normals.copyWithin(N_RING_SEGMENTS * 3, 0, 3);
+        return normals;
+    });
+};

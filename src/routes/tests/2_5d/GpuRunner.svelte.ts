@@ -2,6 +2,8 @@ import type { Camera } from "./Camera.svelte";
 import { GpuAxesRenderManager } from "./GpuAxesRenderManager.svelte";
 import { GpuUniformsManager } from "./GpuUniformsManager.svelte";
 import { GpuBsplineRenderManager } from "./GpuBsplineRenderManager.svelte";
+import { GpuMeshRenderManager } from "./GpuMeshRenderManager.svelte";
+import type { MeshStrip } from "./polyblob/createMeshFromViews";
 
 export class GpuRunner {
     private readonly canvas: HTMLCanvasElement;
@@ -12,6 +14,7 @@ export class GpuRunner {
     private readonly uniformsManager: GpuUniformsManager;
     private readonly axesRenderManager: GpuAxesRenderManager;
     private readonly bsplineRenderManager: GpuBsplineRenderManager;
+    private readonly meshRenderManager: GpuMeshRenderManager;
 
     private constructor({
         canvas,
@@ -21,6 +24,7 @@ export class GpuRunner {
         uniformsManager,
         axesRenderManager,
         bsplineRenderManager,
+        meshRenderManager,
     }: {
         canvas: HTMLCanvasElement,
         device: GPUDevice,
@@ -29,6 +33,7 @@ export class GpuRunner {
         uniformsManager: GpuUniformsManager,
         axesRenderManager: GpuAxesRenderManager,
         bsplineRenderManager: GpuBsplineRenderManager,
+        meshRenderManager: GpuMeshRenderManager,
     }) {
         this.canvas = canvas;
         this.device = device;
@@ -37,6 +42,7 @@ export class GpuRunner {
         this.uniformsManager = uniformsManager;
         this.axesRenderManager = axesRenderManager;
         this.bsplineRenderManager = bsplineRenderManager;
+        this.meshRenderManager = meshRenderManager;
     }
 
 
@@ -91,6 +97,13 @@ export class GpuRunner {
             depthFormat,
             uniformsManager,
         });
+
+        const meshRenderManager = new GpuMeshRenderManager({
+            device,
+            format,
+            depthFormat,
+            uniformsManager,
+        });
         
 
         return new GpuRunner({
@@ -101,15 +114,18 @@ export class GpuRunner {
             uniformsManager,
             axesRenderManager,
             bsplineRenderManager,
+            meshRenderManager,
         });
     }
 
     draw({
         camera,
         bsplineStrips,
+        meshStrips,
     }: {
         camera: Camera,
-        bsplineStrips: readonly Float32Array<ArrayBuffer>[],
+        bsplineStrips: Float32Array[],
+        meshStrips: MeshStrip[],
     }) {
         const depthTextureView = this.depthTexture.createView({
             label: "depth view",
@@ -159,6 +175,11 @@ export class GpuRunner {
             strips: bsplineStrips,
         });
 
+        this.meshRenderManager.draw({
+            renderPassEncoder,
+            strips: meshStrips,
+        });
+
         renderPassEncoder.end();
 
         this.device.queue.submit([commandEncoder.finish()]);
@@ -169,6 +190,7 @@ export class GpuRunner {
         this.uniformsManager.destroy();
         this.axesRenderManager.destroy();
         this.bsplineRenderManager.destroy();
+        this.meshRenderManager.destroy();
 
         this.context.unconfigure();
         this.device.destroy();
