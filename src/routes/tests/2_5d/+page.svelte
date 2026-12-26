@@ -3,7 +3,12 @@ import { onDestroy, onMount } from "svelte";
 import type { Vec3 } from "wgpu-matrix";
 import { GpuRunner } from "./GpuRunner.svelte";
 import { createBsplineTriangleStrip } from "./polyblob/sampleClosedBspline";
-import { createMeshFromViews, type MeshStrip } from "./polyblob/createMeshFromViews";
+import {
+    createMeshFromSections,
+    findLoftSections,
+    type LoftSection,
+    type MeshStrip,
+} from "./polyblob/createMeshFromViews";
 import { Bspline, orthoViews, Polyblob, type OrthoView } from "./polyblob/Polyblob.svelte";
 import PolyblobListItem from "./polyblob/PolyblobListItem.svelte";
 import { SvelteMap } from "svelte/reactivity";
@@ -113,15 +118,29 @@ const bsplineStrips = $derived.by(() => {
     return strips;
 });
 
-const meshStrips = $derived.by(() => {
-    const strips: MeshStrip[] = [];
+const fittedLofts = $derived.by(() => {
+    const lofts: LoftSection[][] = [];
 
     for (const polyblob of polyblobs.values()) {
         const negXView = polyblob.views.get(orthoViews.facingNegX);
         const negYView = polyblob.views.get(orthoViews.facingNegY);
         if (negXView === undefined || negYView === undefined) continue;
 
-        strips.push(...createMeshFromViews(negXView.points, negYView.points));
+        lofts.push(findLoftSections(negXView.points, negYView.points));
+    }
+
+    return lofts;
+});
+
+const meshStrips = $derived.by(() => {
+    const strips: MeshStrip[] = [];
+
+    // so that the blend fac is at 0.5 midway between 2 views
+    const turnFromFront = mainCanvasState.orbit.long - orthoViews.facingNegY.long;
+    const sideViewFac = Math.sin(turnFromFront) ** 2;
+
+    for (const sections of fittedLofts) {
+        strips.push(...createMeshFromSections(sections, sideViewFac));
     }
 
     return strips;

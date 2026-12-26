@@ -10,21 +10,59 @@ export type MeshStrip = {
     normals: Float32Array,
 };
 
+export type LoftSection = {
+    frontZ: number,
+    sideZ: number,
+    pivotX: number,
+    pivotY: number,
+    radiusX: number,
+    radiusY: number,
+};
 
-export const createMeshFromViews = (
+
+export const findLoftSections = (
     negXPoints: readonly Vec3[],
     negYPoints: readonly Vec3[],
-): MeshStrip[] => {
+): LoftSection[] => {
     if (negXPoints.length < 4 || negYPoints.length < 4) return [];
 
 
     const sideSamples = sampleClosedBspline(negXPoints);
     const frontSamples = sampleClosedBspline(negYPoints);
 
-    const zBounds = findZBounds(sideSamples, frontSamples);
-    if (zBounds.bottomZ >= zBounds.topZ) return [];
+    const sideBounds = findZBounds(sideSamples);
+    const frontBounds = findZBounds(frontSamples);
+    if (sideBounds.bottomZ >= sideBounds.topZ || frontBounds.bottomZ >= frontBounds.topZ) return [];
 
-    const ringVerts = createRingVerts(sideSamples, frontSamples, zBounds);
+
+    const sections: LoftSection[] = [];
+    for (let ringIndex = 0; ringIndex <= N_MESH_HEIGHT_SEGMENTS; ringIndex++) {
+        const zFac = ringIndex / N_MESH_HEIGHT_SEGMENTS;
+        const frontZ = lerp(frontBounds.bottomZ, frontBounds.topZ, zFac);
+        const sideZ = lerp(sideBounds.bottomZ, sideBounds.topZ, zFac);
+
+        const [frontLeftX, frontRightX] = widthAtZ(frontSamples, frontZ);
+        const [sideLeftX, sideRightX] = widthAtZ(sideSamples, sideZ);
+
+        sections.push({
+            frontZ,
+            sideZ,
+            pivotX: -(frontLeftX + frontRightX) / 2,
+            pivotY: (sideLeftX + sideRightX) / 2,
+            radiusX: (frontRightX - frontLeftX) / 2,
+            radiusY: (sideRightX - sideLeftX) / 2,
+        });
+    }
+
+    return sections;
+};
+
+
+export const createMeshFromSections = (
+    sections: readonly LoftSection[],
+    sideViewFac: number,
+): MeshStrip[] => {
+    const ringVerts = createRingVerts(sections, sideViewFac);
     const vertexStrips = createTriangleStripVerts(ringVerts);
     const normalStrips = createTriangleStripVerts(createRingNormals(ringVerts));
 
@@ -35,52 +73,23 @@ export const createMeshFromViews = (
 };
 
 
-const findZBounds = (sideSamples: Vec3[], frontSamples: Vec3[]) => {
-    // assume working on the XZ plane
-
-    let sideMinZ = Infinity;
-    let sideMaxZ = -Infinity;
-    for (const [, sampleZ,] of sideSamples) {
-        sideMinZ = Math.min(sideMinZ, sampleZ);
-        sideMaxZ = Math.max(sideMaxZ, sampleZ);
+const findZBounds = (samples: readonly Vec3[]) => {
+    let bottomZ = Infinity;
+    let topZ = -Infinity;
+    for (const [, sampleZ] of samples) {
+        bottomZ = Math.min(bottomZ, sampleZ);
+        topZ = Math.max(topZ, sampleZ);
     }
 
-    let frontMinZ = Infinity;
-    let frontMaxZ = -Infinity;
-    for (const [, sampleZ,] of frontSamples) {
-        frontMinZ = Math.min(frontMinZ, sampleZ);
-        frontMaxZ = Math.max(frontMaxZ, sampleZ);
-    }
-
-    const bottomZ = Math.max(sideMinZ, frontMinZ);
-    const topZ = Math.min(sideMaxZ, frontMaxZ);
-
-    return {
-        bottomZ,
-        topZ,
-    };
+    return { bottomZ, topZ };
 };
 
 
-const createRingVerts = (sideSamples: Vec3[], frontSamples: Vec3[], zBounds: ReturnType<typeof findZBounds>) => {
+const createRingVerts = (sections: readonly LoftSection[], sideViewFac: number) => {
     const ringVerts: Float32Array[] = [];
 
-    for (let nRing = 0; nRing <= N_MESH_HEIGHT_SEGMENTS; nRing++) {
-        let fac = nRing / N_MESH_HEIGHT_SEGMENTS;
-        const z = lerp(zBounds.bottomZ, zBounds.topZ, fac);
-
-
-        const [frontLeftX, frontRightX] = widthAtZ(frontSamples, z);
-        const [sideLeftX, sideRightX] = widthAtZ(sideSamples, z);
-
-
-        // referring to world x and y here
-        const pivotX = -(frontLeftX + frontRightX) / 2;
-        const pivotY = (sideLeftX + sideRightX) / 2;
-        const radiusX = (frontRightX - frontLeftX) / 2;
-        const radiusY = (sideRightX - sideLeftX) / 2;
-
-
+    for (const { frontZ, sideZ, pivotX, pivotY, radiusX, radiusY } of sections) {
+        const z = lerp(frontZ, sideZ, sideViewFac);
         const currentRingVerts = new Float32Array((N_RING_SEGMENTS + 1) * 3);
         for (let nRingVert = 0; nRingVert <= N_RING_SEGMENTS; nRingVert++) {
             let nAngles = nRingVert === N_RING_SEGMENTS
