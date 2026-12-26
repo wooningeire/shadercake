@@ -1,15 +1,15 @@
 <script lang="ts">
 import { onDestroy, onMount } from "svelte";
-import { Camera } from "./Camera.svelte";
 import { GpuRunner } from "./GpuRunner.svelte";
-import { createBsplineTriangleStrip } from "./polyblob/bsplineStrip";
+import { createBsplineTriangleStrip } from "./polyblob/sampleClosedBspline";
+import { createMeshFromViews } from "./polyblob/createMeshFromViews";
 import { Bspline, orthoViews, Polyblob, type OrthoView } from "./polyblob/Polyblob.svelte";
 import PolyblobListItem from "./polyblob/PolyblobListItem.svelte";
 import { SvelteMap } from "svelte/reactivity";
 import { store } from "./Store.svelte";
 import OrbitCanvas from "./viewport/OrbitCanvas.svelte";
 import { OrbitCanvasState } from "./viewport/OrbitCanvasState.svelte";
-    import PolyblobView from "./polyblob/PolyblobView.svelte";
+import PolyblobView from "./polyblob/PolyblobView.svelte";
 
 let runner = $state<GpuRunner | null>(null);
 const abortController = new AbortController();
@@ -17,6 +17,10 @@ const abortController = new AbortController();
 
 onMount(async () => {
     if (mainCanvasState.canvas === null) throw new TypeError("canvas not loaded");
+
+    const polyblob = addPolyblob();
+    polyblob.views.set(orthoViews.facingNegX, createDefaultSpline());
+    polyblob.views.set(orthoViews.facingNegY, createDefaultSpline());
 
     runner = await GpuRunner.create({
         canvas: mainCanvasState.canvas,
@@ -47,13 +51,10 @@ const addPolyblob = () => {
     polyblobs.set(id, polyblob);
 
     store.selectedPolyblob = polyblob;
+    return polyblob;
 };
 
-const addView = () => {
-    if (store.selectedPolyblob === null) return;
-    if (mainCanvasState.currentOrthoView === null) return;
-    if (store.selectedPolyblob.views.has(mainCanvasState.currentOrthoView)) return;
-
+const createDefaultSpline = () => {
     const outline: [number, number][] = [
         // top
         [0.5, 0.75], [0.4, 0.8], [-0.4, 0.8],
@@ -73,9 +74,17 @@ const addView = () => {
         [0.75, 0.5], [0.7, 0.6], [0.6, 0.7],
     ];
 
-    store.selectedPolyblob.views.set(mainCanvasState.currentOrthoView, new Bspline(
+    return new Bspline(
         outline.map(([horizontal, vertical]) => new Float32Array([horizontal, vertical, 0])),
-    ));
+    );
+};
+
+const addView = () => {
+    if (store.selectedPolyblob === null) return;
+    if (mainCanvasState.currentOrthoView === null) return;
+    if (store.selectedPolyblob.views.has(mainCanvasState.currentOrthoView)) return;
+
+    store.selectedPolyblob.views.set(mainCanvasState.currentOrthoView, createDefaultSpline());
 };
 
 
@@ -83,6 +92,12 @@ const bsplineStrips = $derived.by(() => {
     const strips: Float32Array<ArrayBuffer>[] = [];
 
     for (const polyblob of polyblobs.values()) {
+        const negativeX = polyblob.views.get(orthoViews.facingNegX);
+        const negativeY = polyblob.views.get(orthoViews.facingNegY);
+        if (negativeX && negativeY) {
+            strips.push(...createMeshFromViews(negativeX.points, negativeY.points));
+        }
+
         for (const [orthoView, spline] of polyblob.views) {
             strips.push(createBsplineTriangleStrip(spline.points, orthoView));
         }

@@ -4,11 +4,11 @@ import type { OrthoView } from "./Polyblob.svelte";
 
 const N_SAMPLES_PER_SEGMENT = 12;
 const STROKE_HALF_WIDTH = 0.012;
-const COMPONENTS_PER_VERTEX = 3;
-const COMPONENTS_PER_PAIR = 2 * COMPONENTS_PER_VERTEX;
+const N_COMPONENTS_PER_VERT = 3;
+const N_COMPONENTS_PER_VERT_PAIR = 2 * N_COMPONENTS_PER_VERT;
 
 
-const sampleClosedBspline = (points: readonly Vec3[]) => {
+export const sampleClosedBspline = (points: readonly Vec3[]) => {
     const samples: Vec3[] = [];
 
     for (let nSegment = 0; nSegment < points.length; nSegment++) {
@@ -29,7 +29,7 @@ const sampleClosedBspline = (points: readonly Vec3[]) => {
             const endWeight = 1 + 3 * t + 3 * t2 - 3 * t3;
             
             const sample = vec3.create();
-            for (let axis = 0; axis < COMPONENTS_PER_VERTEX; axis++) {
+            for (let axis = 0; axis < N_COMPONENTS_PER_VERT; axis++) {
                 sample[axis] = (
                     previousWeight * previousPoint[axis]
                     + startWeight * startPoint[axis]
@@ -54,7 +54,7 @@ export const createBsplineTriangleStrip = (points: readonly Vec3[], orthoView: O
     const samples = sampleClosedBspline(points);
     const orientation = orbitOrientation(orthoView.lat, orthoView.long);
 
-    const verts = new Float32Array((samples.length + 1) * COMPONENTS_PER_PAIR);
+    const verts = new Float32Array((samples.length + 1) * N_COMPONENTS_PER_VERT_PAIR);
     const edge = vec3.create();
 
     for (let sampleIndex = 0; sampleIndex < samples.length; sampleIndex++) {
@@ -73,16 +73,16 @@ export const createBsplineTriangleStrip = (points: readonly Vec3[], orthoView: O
         const normalV = tangentU * normalScale;
 
 
-        const pairIndexOffset = sampleIndex * COMPONENTS_PER_PAIR;
+        const pairIndexOffset = sampleIndex * N_COMPONENTS_PER_VERT_PAIR;
 
         vec3.set(horizontal + normalU, vertical + normalV, depth, edge);
         verts.set(vec3.transformMat4(edge, orientation, edge), pairIndexOffset);
 
         vec3.set(horizontal - normalU, vertical - normalV, depth, edge);
-        verts.set(vec3.transformMat4(edge, orientation, edge), pairIndexOffset + COMPONENTS_PER_VERTEX);
+        verts.set(vec3.transformMat4(edge, orientation, edge), pairIndexOffset + N_COMPONENTS_PER_VERT);
     }
 
-    verts.copyWithin(samples.length * COMPONENTS_PER_PAIR, 0, COMPONENTS_PER_PAIR);
+    verts.copyWithin(samples.length * N_COMPONENTS_PER_VERT_PAIR, 0, N_COMPONENTS_PER_VERT_PAIR);
 
     return verts;
 };
