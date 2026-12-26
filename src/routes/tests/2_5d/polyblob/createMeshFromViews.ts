@@ -6,8 +6,8 @@ const N_MESH_HEIGHT_SEGMENTS = 32;
 const N_RING_SEGMENTS = 32;
 
 export type MeshStrip = {
-    vertices: Float32Array<ArrayBuffer>,
-    normals: Float32Array<ArrayBuffer>,
+    vertices: Float32Array,
+    normals: Float32Array,
 };
 
 
@@ -53,7 +53,7 @@ const findZBounds = (sideSamples: Vec3[], frontSamples: Vec3[]) => {
     }
 
     const bottomZ = Math.max(sideMinZ, frontMinZ);
-    const topZ = Math.min(sideMaxZ, sideMaxZ);
+    const topZ = Math.min(sideMaxZ, frontMaxZ);
 
     return {
         bottomZ,
@@ -63,7 +63,7 @@ const findZBounds = (sideSamples: Vec3[], frontSamples: Vec3[]) => {
 
 
 const createRingVerts = (sideSamples: Vec3[], frontSamples: Vec3[], zBounds: ReturnType<typeof findZBounds>) => {
-    const ringVerts: Float32Array<ArrayBuffer>[] = [];
+    const ringVerts: Float32Array[] = [];
 
     for (let nRing = 0; nRing <= N_MESH_HEIGHT_SEGMENTS; nRing++) {
         let fac = nRing / N_MESH_HEIGHT_SEGMENTS;
@@ -130,7 +130,7 @@ const widthAtZ = (samples: readonly Vec3[], z: number) => {
 
 
 const createTriangleStripVerts = (ringVerts: ReturnType<typeof createRingVerts>) => {
-    const triangleStripVerts: Float32Array<ArrayBuffer>[] = [];
+    const triangleStripVerts: Float32Array[] = [];
     for (let nRingVerts = 1; nRingVerts < ringVerts.length; nRingVerts++) {
         const lower = ringVerts[nRingVerts - 1];
         const upper = ringVerts[nRingVerts];

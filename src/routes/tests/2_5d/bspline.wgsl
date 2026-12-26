@@ -8,6 +8,13 @@ fn vert(
     return view_proj_mat * vec4f(pos, 1);
 }
 
+@vertex
+fn vertScreenOverlay(
+    @location(0) pos: vec3f,
+) -> @builtin(position) vec4f {
+    return vec4f(pos, 1);
+}
+
 @fragment
 fn frag() -> @location(0) vec4f {
     return vec4f(1);

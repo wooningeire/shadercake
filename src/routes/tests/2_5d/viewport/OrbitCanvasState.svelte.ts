@@ -4,7 +4,8 @@ import type { OrthoView } from "../polyblob/Polyblob.svelte";
 
 export class OrbitCanvasState {
     canvas = $state<HTMLCanvasElement | null>(null);
-    currentOrthoView = $state<OrthoView | null>(null);
+    currentOrthoView = $state.raw<OrthoView | null>(null);
+    sketchPreviewStrip = $state.raw<Float32Array | null>(null);
     readonly ortho = $derived(this.currentOrthoView !== null);
 
     readonly orbit = new CameraOrbit();

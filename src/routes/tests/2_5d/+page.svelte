@@ -1,5 +1,6 @@
 <script lang="ts">
 import { onDestroy, onMount } from "svelte";
+import type { Vec3 } from "wgpu-matrix";
 import { GpuRunner } from "./GpuRunner.svelte";
 import { createBsplineTriangleStrip } from "./polyblob/sampleClosedBspline";
 import { createMeshFromViews, type MeshStrip } from "./polyblob/createMeshFromViews";
@@ -88,8 +89,20 @@ const addView = () => {
 };
 
 
+const beginDrawSilhouette = (view: OrthoView) => {
+    const polyblob = store.selectedPolyblob;
+    if (polyblob === null || (view !== orthoViews.facingNegX && view !== orthoViews.facingNegY)) return;
+
+    return (points: Vec3[]) => {
+        if (store.selectedPolyblob === polyblob) {
+            polyblob.views.set(view, new Bspline(points));
+        }
+    };
+};
+
+
 const bsplineStrips = $derived.by(() => {
-    const strips: Float32Array<ArrayBuffer>[] = [];
+    const strips: Float32Array[] = [];
 
     for (const polyblob of polyblobs.values()) {
         for (const [orthoView, spline] of polyblob.views) {
@@ -121,6 +134,7 @@ $effect(() => {
         camera: mainCanvasState.camera,
         bsplineStrips,
         meshStrips,
+        sketchPreviewStrip: mainCanvasState.sketchPreviewStrip,
     });
 });
 
@@ -180,6 +194,7 @@ const setMainCanvasOrhtoView = (view: OrthoView) => {
     <canvas-container>
         <OrbitCanvas
             canvasState={mainCanvasState}
+            {beginDrawSilhouette}
             width={600}
             height={600}
         />

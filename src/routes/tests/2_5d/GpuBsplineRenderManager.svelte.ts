@@ -16,11 +16,13 @@ export class GpuBsplineRenderManager {
         format,
         depthFormat,
         uniformsManager,
+        isScreenOverlay = false,
     }: {
         device: GPUDevice,
         format: GPUTextureFormat,
         depthFormat: GPUTextureFormat,
         uniformsManager: GpuUniformsManager,
+        isScreenOverlay?: boolean,
     }) {
         this.device = device;
 
@@ -60,12 +62,12 @@ export class GpuBsplineRenderManager {
         });
 
         const renderPipeline = device.createRenderPipeline({
-            label: "B-spline render pipeline",
+            label: isScreenOverlay ? "sketch preview render pipeline" : "B-spline render pipeline",
             layout: renderPipelineLayout,
 
             vertex: {
                 module,
-                entryPoint: "vert",
+                entryPoint: isScreenOverlay ? "vertScreenOverlay" : "vert",
                 buffers: [
                     {
                         attributes: [
@@ -96,8 +98,9 @@ export class GpuBsplineRenderManager {
             },
 
             depthStencil: {
-                depthWriteEnabled: true,
-                depthCompare: "less-equal",
+                depthWriteEnabled: !isScreenOverlay,
+                // TODO always for isScreenOverlay? check
+                depthCompare: isScreenOverlay ? "always" : "less-equal",
                 format: depthFormat,
             },
         });
