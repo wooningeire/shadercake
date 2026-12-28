@@ -7,10 +7,14 @@ const N_BYTES_PER_VERTEX = 3 * Float32Array.BYTES_PER_ELEMENT;
 
 export class GpuMeshRenderManager {
     private readonly device: GPUDevice;
-    private readonly bindGroup: GPUBindGroup;
+    private readonly bindGroupLayout: GPUBindGroupLayout;
+    private bindGroup: GPUBindGroup = $state()!;
     private readonly renderPipeline: GPURenderPipeline;
     private vertexBuffer: GPUBuffer | null = null;
     private normalsBuffer: GPUBuffer | null = null;
+
+    private readonly uniformsManager: GpuUniformsManager;
+    private readonly matcapSampler: GPUSampler;
 
 
     constructor({
@@ -18,26 +22,49 @@ export class GpuMeshRenderManager {
         format,
         depthFormat,
         uniformsManager,
+        matcapSampler,
+        matcapTextureView,
     }: {
         device: GPUDevice,
         format: GPUTextureFormat,
         depthFormat: GPUTextureFormat,
         uniformsManager: GpuUniformsManager,
+        matcapSampler: GPUSampler,
+        matcapTextureView: GPUTextureView,
     }) {
         this.device = device;
+        this.uniformsManager = uniformsManager;
+        this.matcapSampler = matcapSampler;
 
         const bindGroupLayout = device.createBindGroupLayout({
             label: "mesh bind group layout",
             entries: [
                 {
                     binding: 0,
-                    visibility: GPUShaderStage.VERTEX,
+                    visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
                     buffer: {
                         type: "uniform",
                     },
                 },
+
+                {
+                    binding: 1,
+                    visibility: GPUShaderStage.FRAGMENT,
+                    sampler: {
+                        type: "filtering",
+                    },
+                },
+
+                {
+                    binding: 2,
+                    visibility: GPUShaderStage.FRAGMENT,
+                    texture: {
+                        sampleType: "float",
+                    },
+                },
             ],
         });
+        this.bindGroupLayout = bindGroupLayout;
 
         const bindGroup = device.createBindGroup({
             label: "mesh bind group",
@@ -46,6 +73,16 @@ export class GpuMeshRenderManager {
                 {
                     binding: 0,
                     resource: uniformsManager.uniformsBuffer,
+                },
+
+                {
+                    binding: 1,
+                    resource: matcapSampler,
+                },
+
+                {
+                    binding: 2,
+                    resource: matcapTextureView,
                 },
             ],
         });
@@ -116,6 +153,34 @@ export class GpuMeshRenderManager {
             },
         });
         this.renderPipeline = renderPipeline;
+    }
+
+    updateMatcap({
+        matcapTextureView,
+    }: {
+        matcapTextureView: GPUTextureView,
+    }) {
+        
+        this.bindGroup = this.device.createBindGroup({
+            label: "mesh bind group",
+            layout: this.bindGroupLayout,
+            entries: [
+                {
+                    binding: 0,
+                    resource: this.uniformsManager.uniformsBuffer,
+                },
+
+                {
+                    binding: 1,
+                    resource: this.matcapSampler,
+                },
+
+                {
+                    binding: 2,
+                    resource: matcapTextureView,
+                },
+            ],
+        });
     }
 
 

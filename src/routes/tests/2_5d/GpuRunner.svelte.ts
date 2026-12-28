@@ -4,6 +4,7 @@ import { GpuUniformsManager } from "./GpuUniformsManager.svelte";
 import { GpuBsplineRenderManager } from "./GpuBsplineRenderManager.svelte";
 import { GpuMeshRenderManager } from "./GpuMeshRenderManager.svelte";
 import type { MeshStrip } from "./polyblob/createMeshFromViews";
+import matcapSrc from "#lib/assets/matcap-test.png";
 
 export class GpuRunner {
     private readonly canvas: HTMLCanvasElement;
@@ -16,7 +17,7 @@ export class GpuRunner {
     private readonly bsplineRenderManager: GpuBsplineRenderManager;
     private readonly meshRenderManager: GpuMeshRenderManager;
     private readonly sketchPreviewRenderManager: GpuBsplineRenderManager;
-
+    
     private constructor({
         canvas,
         device,
@@ -78,9 +79,47 @@ export class GpuRunner {
 
         const depthFormat = "depth32float";
         const depthTexture = device.createTexture({
+            label: "depth texture",
             size: [canvas.width, canvas.height],
             format: depthFormat,
             usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+        });
+
+        let matcapTexture = device.createTexture({
+            label: "matcap texture",
+            size: [1, 1],
+            format: "rgba8unorm",
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+        });
+        fetch(matcapSrc)
+            .then(async response => {
+                const blob = await response.blob();
+                const bitmap = await createImageBitmap(blob);
+
+                matcapTexture.destroy();
+                matcapTexture = device.createTexture({
+                    label: "matcap texture",
+                    size: [512, 512],
+                    format: "rgba8unorm",
+                    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+                });
+
+                device.queue.copyExternalImageToTexture(
+                    {source: bitmap},
+                    {texture: matcapTexture, premultipliedAlpha: true},
+                    [512, 512],
+                );
+
+                meshRenderManager.updateMatcap({
+                    matcapTextureView: matcapTexture.createView(),
+                })
+            });
+        device.queue.writeTexture({texture: matcapTexture}, new Uint8Array([127, 191, 255, 255]), {}, [1, 1]);
+
+        const matcapSampler = device.createSampler({
+            label: "matcap sampler",
+            minFilter: "nearest",
+            magFilter: "linear",
         });
 
 
@@ -107,6 +146,8 @@ export class GpuRunner {
             format,
             depthFormat,
             uniformsManager,
+            matcapSampler,
+            matcapTextureView: matcapTexture.createView(),
         });
 
         const sketchPreviewRenderManager = new GpuBsplineRenderManager({
@@ -117,7 +158,8 @@ export class GpuRunner {
             isScreenOverlay: true,
         });
 
-        return new GpuRunner({
+
+        const runner = new GpuRunner({
             canvas,
             device,
             context,
@@ -128,6 +170,7 @@ export class GpuRunner {
             meshRenderManager,
             sketchPreviewRenderManager,
         });
+        return runner;
     }
 
     draw({
