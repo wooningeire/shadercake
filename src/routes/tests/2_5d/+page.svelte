@@ -1,14 +1,20 @@
 <script lang="ts">
 import { onDestroy, onMount } from "svelte";
-import type { Vec3 } from "wgpu-matrix";
+import { vec3, type Vec3 } from "wgpu-matrix";
 import { GpuRunner } from "./GpuRunner.svelte";
 import { createBsplineTriangleStrip } from "./polyblob/sampleClosedBspline";
 import {
-    createMeshFromSections,
+    createBasisMeshesFromReferenceViews,
     findLoftSections,
-    type LoftSection,
+    type ReferenceViewCurve,
     type MeshStrip,
 } from "./polyblob/createMeshFromViews";
+import {
+    createMeshBlend,
+    createMeshesByAxis,
+    SKETCH_VIEWS,
+    type MeshesByAxis,
+} from "./polyblob/meshesByAxis";
 import { Bspline, orthoViews, Polyblob, type OrthoView } from "./polyblob/Polyblob.svelte";
 import PolyblobListItem from "./polyblob/PolyblobListItem.svelte";
 import { SvelteMap } from "svelte/reactivity";
@@ -27,6 +33,7 @@ onMount(async () => {
     const polyblob = addPolyblob();
     polyblob.views.set(orthoViews.facingNegX, createDefaultSpline());
     polyblob.views.set(orthoViews.facingNegY, createDefaultSpline());
+    polyblob.views.set(orthoViews.facingNegZ, createDefaultSpline());
 
     runner = await GpuRunner.create({
         canvas: mainCanvasState.canvas,
@@ -96,7 +103,7 @@ const addView = () => {
 
 const beginDrawSilhouette = (view: OrthoView) => {
     const polyblob = store.selectedPolyblob;
-    if (polyblob === null || (view !== orthoViews.facingNegX && view !== orthoViews.facingNegY)) return;
+    if (polyblob === null || !SKETCH_VIEWS.includes(view)) return;
 
     return (points: Vec3[]) => {
         if (store.selectedPolyblob === polyblob) {
@@ -118,37 +125,51 @@ const bsplineStrips = $derived.by(() => {
     return strips;
 });
 
-const fittedLofts = $derived.by(() => {
-    const lofts: LoftSection[][] = [];
+const mesherInputs = $derived.by(() => {
+    const referenceViewCurves: ReferenceViewCurve[][] = [];
+    const axisMeshSets: MeshesByAxis[] = [];
+
 
     for (const polyblob of polyblobs.values()) {
-        const negXView = polyblob.views.get(orthoViews.facingNegX);
-        const negYView = polyblob.views.get(orthoViews.facingNegY);
-        if (negXView === undefined || negYView === undefined) continue;
+        const negXPoints = polyblob.views.get(orthoViews.facingNegX)?.points ?? null;
+        const negYPoints = polyblob.views.get(orthoViews.facingNegY)?.points ?? null;
+        const negZPoints = polyblob.views.get(orthoViews.facingNegZ)?.points ?? null;
 
-        lofts.push(findLoftSections(negXView.points, negYView.points));
+        if (negZPoints !== null) {
+            const meshesByAxis = createMeshesByAxis(polyblob.views);
+            if (meshesByAxis !== null) {
+                axisMeshSets.push(meshesByAxis);
+            }
+        } else if (negXPoints !== null && negYPoints !== null) {
+            referenceViewCurves.push(findLoftSections(negXPoints, negYPoints));
+        }
     }
 
-    return lofts;
+    return { referenceViewCurves, axisMeshSets };
 });
 
 const meshStrips = $derived.by(() => {
     const strips: MeshStrip[] = [];
 
-    // so that the blend fac is at 0.5 midway between 2 views
     const turnFromFront = mainCanvasState.orbit.long - orthoViews.facingNegY.long;
     const sideViewFac = Math.sin(turnFromFront) ** 2;
 
-    for (const sections of fittedLofts) {
-        strips.push(...createMeshFromSections(sections, sideViewFac));
+    for (const referenceViewCurve of mesherInputs.referenceViewCurves) {
+        strips.push(...createBasisMeshesFromReferenceViews(referenceViewCurve, sideViewFac));
+    }
+
+
+    if (mesherInputs.axisMeshSets.length > 0) {
+        const cameraForward = vec3.transformMat4([0, 0, -1], mainCanvasState.orbit.orientation);
+        for (const meshesByAxis of mesherInputs.axisMeshSets) {
+            strips.push(...createMeshBlend(meshesByAxis, cameraForward));
+        }
     }
 
     return strips;
 });
 
 $effect(() => {
-    if (mainCanvasState === null) return;
-
     runner?.draw({
         camera: mainCanvasState.camera,
         bsplineStrips,
@@ -160,8 +181,6 @@ $effect(() => {
 
 const mainCanvasState = new OrbitCanvasState();
 const setMainCanvasOrhtoView = (view: OrthoView) => {
-    if (mainCanvasState === null) return;
-
     mainCanvasState.currentOrthoView = view;
 };
 </script>

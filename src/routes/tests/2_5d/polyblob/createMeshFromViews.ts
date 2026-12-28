@@ -10,7 +10,7 @@ export type MeshStrip = {
     normals: Float32Array,
 };
 
-export type LoftSection = {
+export type ReferenceViewCurve = {
     frontZ: number,
     sideZ: number,
     pivotX: number,
@@ -23,7 +23,7 @@ export type LoftSection = {
 export const findLoftSections = (
     negXPoints: readonly Vec3[],
     negYPoints: readonly Vec3[],
-): LoftSection[] => {
+): ReferenceViewCurve[] => {
     if (negXPoints.length < 4 || negYPoints.length < 4) return [];
 
 
@@ -35,7 +35,7 @@ export const findLoftSections = (
     if (sideBounds.bottomZ >= sideBounds.topZ || frontBounds.bottomZ >= frontBounds.topZ) return [];
 
 
-    const sections: LoftSection[] = [];
+    const sections: ReferenceViewCurve[] = [];
     for (let ringIndex = 0; ringIndex <= N_MESH_HEIGHT_SEGMENTS; ringIndex++) {
         const zFac = ringIndex / N_MESH_HEIGHT_SEGMENTS;
         const frontZ = lerp(frontBounds.bottomZ, frontBounds.topZ, zFac);
@@ -58,8 +58,8 @@ export const findLoftSections = (
 };
 
 
-export const createMeshFromSections = (
-    sections: readonly LoftSection[],
+export const createBasisMeshesFromReferenceViews = (
+    sections: readonly ReferenceViewCurve[],
     sideViewFac: number,
 ): MeshStrip[] => {
     const ringVerts = createRingVerts(sections, sideViewFac);
@@ -85,7 +85,7 @@ const findZBounds = (samples: readonly Vec3[]) => {
 };
 
 
-const createRingVerts = (sections: readonly LoftSection[], sideViewFac: number) => {
+const createRingVerts = (sections: readonly ReferenceViewCurve[], sideViewFac: number) => {
     const ringVerts: Float32Array[] = [];
 
     for (const { frontZ, sideZ, pivotX, pivotY, radiusX, radiusY } of sections) {
@@ -112,7 +112,7 @@ const createRingVerts = (sections: readonly LoftSection[], sideViewFac: number) 
 };
 
 
-const widthAtZ = (samples: readonly Vec3[], z: number) => {
+export const widthAtZ = (samples: readonly (Vec3 | [number, number])[], z: number) => {
     let minX = Infinity;
     let maxX = -Infinity;
 
@@ -138,16 +138,16 @@ const widthAtZ = (samples: readonly Vec3[], z: number) => {
 };
 
 
-const createTriangleStripVerts = (ringVerts: ReturnType<typeof createRingVerts>) => {
+export const createTriangleStripVerts = (ringVerts: Float32Array[], componentsPerSample = 3) => {
     const triangleStripVerts: Float32Array[] = [];
     for (let nRingVerts = 1; nRingVerts < ringVerts.length; nRingVerts++) {
         const lower = ringVerts[nRingVerts - 1];
         const upper = ringVerts[nRingVerts];
         const strip = new Float32Array(lower.length + upper.length);
 
-        for (let offset = 0; offset < lower.length; offset += 3) {
-            strip.set(lower.subarray(offset, offset + 3), offset * 2);
-            strip.set(upper.subarray(offset, offset + 3), offset * 2 + 3);
+        for (let offset = 0; offset < lower.length; offset += componentsPerSample) {
+            strip.set(lower.subarray(offset, offset + componentsPerSample), offset * 2);
+            strip.set(upper.subarray(offset, offset + componentsPerSample), offset * 2 + componentsPerSample);
         }
 
         triangleStripVerts.push(strip);
