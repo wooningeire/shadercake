@@ -1,7 +1,7 @@
 import { onMount } from "svelte";
 import tipSrc from "./abominable_snowman.png";
 import grainSrc from "./tex9.png";
-import { BrushStroke, brushPointFromEvent } from "./BrushStroke";
+import { BrushStroke, brushPointFromEvent, type BrushStrokeData } from "./BrushStroke";
 import { GpuBrushRenderManager } from "./brush-render/GpuBrushRenderManager";
 import { loadBrushTexture } from "./brush-textures/loadBrushTexture";
 
@@ -38,9 +38,11 @@ export class GpuRunner {
     static mount({
         getCanvas,
         getBrushWidthBase,
+        onStrokeCommit,
     }: {
         getCanvas: () => HTMLCanvasElement | null,
         getBrushWidthBase: () => number,
+        onStrokeCommit: (strokeData: BrushStrokeData) => void,
     }) {
         onMount(() => {
             let runner: GpuRunner | null = null;
@@ -94,7 +96,7 @@ export class GpuRunner {
                     });
 
                     brushRenderManager.draw({output: context.getCurrentTexture()});
-                    runner.listenForStrokes(signal);
+                    runner.listenForStrokes(signal, onStrokeCommit);
                 } catch (error) {
                     if (runner === null) {
                         device.destroy();
@@ -114,7 +116,10 @@ export class GpuRunner {
     }
 
 
-    private listenForStrokes(signal: AbortSignal) {
+    private listenForStrokes(
+        signal: AbortSignal,
+        onStrokeCommit: (strokeData: BrushStrokeData) => void,
+    ) {
         const canvas = this.canvas;
 
         // TODO: we shouldn't control DOM here
@@ -153,15 +158,18 @@ export class GpuRunner {
         const endStroke = (event: PointerEvent) => {
             if (this.activeStroke?.pointerId !== event.pointerId) return;
 
+            const {stroke} = this.activeStroke;
             const points = event.type === "pointerup" ? [brushPointFromEvent(event, this.canvas)] : [];
-            const {dabs, replaceFirstDab} = this.activeStroke.stroke.extend(points, true);
+            const {dabs, replaceFirstDab} = stroke.extend(points, true);
             this.activeStroke = null;
+
             this.brushRenderManager.draw({
                 output: this.context.getCurrentTexture(),
                 dabs,
                 resetStroke: replaceFirstDab,
                 commitStroke: true,
             });
+            onStrokeCommit(stroke.data);
         };
 
         canvas.addEventListener("pointerup", endStroke, {signal});

@@ -1,14 +1,27 @@
 <script lang="ts">
+import type { BrushStrokeData } from "./BrushStroke";
 import { GpuRunner } from "./GpuRunner.svelte";
 
 let canvas = $state<HTMLCanvasElement | null>(null);
 
 let brushWidthBase = $state(16);
 
+const brushStrokes: BrushStrokeData[] = [];
+let vectorMarkup = $state("[]");
+
 GpuRunner.mount({
     getCanvas: () => canvas,
     getBrushWidthBase: () => brushWidthBase,
+    onStrokeCommit: (strokeData) => {
+        brushStrokes.push(strokeData);
+        vectorMarkup = JSON.stringify(brushStrokes, null, 4);
+    },
 });
+
+
+const renderVectorMarkup = () => {
+
+};
 </script>
 
 <main>
@@ -26,11 +39,19 @@ GpuRunner.mount({
             {brushWidthBase.toFixed(2)}
         </label>
 
-        <textarea></textarea>
+        <textarea
+            bind:value={vectorMarkup}
+        ></textarea>
+
+        <button onclick={renderVectorMarkup}>render</button>
     </settings-panel>
 
     <canvas-container>
-        <canvas width={600} height={600} bind:this={canvas}></canvas>
+        <canvas
+            width={600}
+            height={600}
+            bind:this={canvas}
+        ></canvas>
     </canvas-container>
 </main>
 
@@ -56,6 +77,11 @@ settings-panel {
 
     display: flex;
     flex-direction: column;
+}
+
+textarea {
+    resize: vertical;
+    min-height: 10em;
 }
 
 canvas-container {
