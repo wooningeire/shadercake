@@ -6,6 +6,10 @@ let canvas = $state<HTMLCanvasElement | null>(null);
 
 let brushWidthBase = $state(16);
 
+
+type StrokePostprocessing = "none" | "bspline";
+let postprocessing = $state<StrokePostprocessing>("bspline");
+
 const brushStrokes: BrushStrokeData[] = [];
 let vectorMarkup = $state("[]");
 
@@ -26,9 +30,9 @@ const renderVectorMarkup = () => {
 
 <main>
     <settings-panel>
+        <h3>stroke width</h3>
+
         <label>
-            brush width
-            
             <input
                 type="range"
                 bind:value={brushWidthBase}
@@ -37,6 +41,28 @@ const renderVectorMarkup = () => {
             />
 
             {brushWidthBase.toFixed(2)}
+        </label>
+
+        <h3>stroke postprocessing</h3>
+
+        <label>
+            <input
+                type="radio"
+                bind:group={postprocessing}
+                value="none"
+            />
+
+            none
+        </label>
+
+        <label>
+            <input
+                type="radio"
+                bind:group={postprocessing}
+                value="bspline"
+            />
+
+            bspline
         </label>
 
         <textarea
