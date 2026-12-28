@@ -3,22 +3,40 @@ import { GpuRunner } from "./GpuRunner.svelte";
 
 let canvas = $state<HTMLCanvasElement | null>(null);
 
+let brushWidthBase = $state(16);
+
 GpuRunner.mount({
     getCanvas: () => canvas,
+    getBrushWidthBase: () => brushWidthBase,
 });
 </script>
 
 <main>
-    <textarea></textarea>
+    <settings-panel>
+        <label>
+            brush width
+            
+            <input
+                type="range"
+                bind:value={brushWidthBase}
+                min={0}
+                max={50}
+            />
+
+            {brushWidthBase.toFixed(2)}
+        </label>
+
+        <textarea></textarea>
+    </settings-panel>
 
     <canvas-container>
-        <canvas width={800} height={800} bind:this={canvas}></canvas>
+        <canvas width={600} height={600} bind:this={canvas}></canvas>
     </canvas-container>
 </main>
 
 <style lang="scss">
 main {
-    width: calc(max(100vw, 100em));
+    width: calc(max(100vw, 50em));
 
     background: radial-gradient(
         oklch(0.8 0.05 140),
@@ -33,8 +51,11 @@ main {
     align-items: stretch;
 }
 
-textarea {
+settings-panel {
     flex-grow: 1;
+
+    display: flex;
+    flex-direction: column;
 }
 
 canvas-container {

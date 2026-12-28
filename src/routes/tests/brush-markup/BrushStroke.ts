@@ -1,5 +1,3 @@
-export const BRUSH_DIAMETER = 72;
-const DAB_SPACING = BRUSH_DIAMETER * 0.07;
 const DEFAULT_PRESSURE = 0.8;
 
 type BrushPoint = {
@@ -11,6 +9,7 @@ type BrushPoint = {
 export type BrushDab = BrushPoint & {
     directionX: number,
     directionY: number,
+    width: number,
 };
 
 export const brushPointFromEvent = (event: PointerEvent, canvas: HTMLCanvasElement): BrushPoint => {
@@ -26,11 +25,22 @@ export const brushPointFromEvent = (event: PointerEvent, canvas: HTMLCanvasEleme
 
 export class BrushStroke {
     private previousPoint: BrushPoint;
-    private distanceToNextDab = DAB_SPACING;
+    private readonly brushWidth: number;
+    private readonly dabSpacing: number;
+    private distanceToNextDab: number;
     private hasDirection = false;
 
-    constructor(point: BrushPoint) {
-        this.previousPoint = point;
+    constructor({
+        startPoint,
+        brushWidth,
+    }: {
+        startPoint: BrushPoint,
+        brushWidth: number,
+    }) {
+        this.previousPoint = startPoint;
+        this.brushWidth = brushWidth;
+        this.dabSpacing = brushWidth * 0.07;
+        this.distanceToNextDab = this.dabSpacing;
     }
 
     firstDab(): BrushDab {
@@ -39,11 +49,14 @@ export class BrushStroke {
             pressure: Math.sqrt(this.previousPoint.pressure),
             directionX: 1,
             directionY: 0,
+            width: this.brushWidth,
         };
     }
 
     extend(points: readonly BrushPoint[], ending = false) {
         const dabs: BrushDab[] = [];
+        if (this.dabSpacing <= 0) return {dabs, replaceFirstDab: false};
+
         let replaceFirstDab = false;
 
         for (const point of points) {
@@ -61,7 +74,13 @@ export class BrushStroke {
             if (!this.hasDirection) {
                 this.hasDirection = true;
                 replaceFirstDab = true;
-                dabs.push({...previous, pressure: Math.sqrt(previous.pressure), directionX, directionY});
+                dabs.push({
+                    ...previous,
+                    pressure: Math.sqrt(previous.pressure),
+                    directionX,
+                    directionY,
+                    width: this.brushWidth,
+                });
             }
 
 
@@ -75,9 +94,10 @@ export class BrushStroke {
                     pressure: Math.sqrt(previous.pressure + (pressure - previous.pressure) * t),
                     directionX,
                     directionY,
+                    width: this.brushWidth,
                 });
 
-                offset += DAB_SPACING;
+                offset += this.dabSpacing;
             }
             this.distanceToNextDab = offset - distance;
         }

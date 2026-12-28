@@ -1,8 +1,9 @@
-import { BRUSH_DIAMETER, type BrushDab } from "../BrushStroke";
+import type { BrushDab } from "../BrushStroke";
 import compositeBrushModuleSrc from "./composite_brush.wgsl?raw";
 import renderBrushModuleSrc from "./render_brush.wgsl?raw";
 
-const dabStride = 5 * Float32Array.BYTES_PER_ELEMENT;
+const dabFloatCount = 6;
+const dabStride = dabFloatCount * Float32Array.BYTES_PER_ELEMENT;
 
 
 export class GpuBrushRenderManager {
@@ -57,7 +58,7 @@ export class GpuBrushRenderManager {
             vertex: {
                 module: dabModule,
                 entryPoint: "vert",
-                constants: {canvas_width: width, canvas_height: height, dab_diameter: BRUSH_DIAMETER},
+                constants: {canvas_width: width, canvas_height: height},
                 buffers: [{
                     arrayStride: dabStride,
                     stepMode: "instance",
@@ -65,6 +66,7 @@ export class GpuBrushRenderManager {
                         {shaderLocation: 0, offset: 0, format: "float32x2"},
                         {shaderLocation: 1, offset: 8, format: "float32x2"},
                         {shaderLocation: 2, offset: 16, format: "float32"},
+                        {shaderLocation: 3, offset: 20, format: "float32"},
                     ],
                 }],
             },
@@ -162,10 +164,10 @@ export class GpuBrushRenderManager {
         if (dabs.length === 0) return;
 
 
-        const data = new Float32Array(dabs.length * 5);
-        for (let i = 0; i < dabs.length; i++) {
-            const {x, y, directionX, directionY, pressure} = dabs[i];
-            data.set([x, y, directionX, directionY, pressure], i * 5);
+        const data = new Float32Array(dabs.length * dabFloatCount);
+        for (let dabIndex = 0; dabIndex < dabs.length; dabIndex++) {
+            const {x, y, directionX, directionY, pressure, width} = dabs[dabIndex];
+            data.set([x, y, directionX, directionY, pressure, width], dabIndex * dabFloatCount);
         }
 
         if (this.dabBuffer === null || this.dabBuffer.size < data.byteLength) {

@@ -5,31 +5,42 @@ import { BrushStroke, brushPointFromEvent } from "./BrushStroke";
 import { GpuBrushRenderManager } from "./brush-render/GpuBrushRenderManager";
 import { loadBrushTexture } from "./brush-textures/loadBrushTexture";
 
-type GpuRunnerOptions = {
-    canvas: HTMLCanvasElement,
-    device: GPUDevice,
-    context: GPUCanvasContext,
-    brushRenderManager: GpuBrushRenderManager,
-};
-
 
 export class GpuRunner {
     private readonly canvas: HTMLCanvasElement;
     private readonly device: GPUDevice;
     private readonly context: GPUCanvasContext;
     private readonly brushRenderManager: GpuBrushRenderManager;
+    private readonly getBrushWidthBase: () => number;
     private activeStroke: {pointerId: number, stroke: BrushStroke} | null = null;
 
-    private constructor({canvas, device, context, brushRenderManager}: GpuRunnerOptions) {
+    private constructor({
+        canvas,
+        device,
+        context,
+        brushRenderManager,
+        getBrushWidthBase,
+    }: {
+        canvas: HTMLCanvasElement,
+        device: GPUDevice,
+        context: GPUCanvasContext,
+        brushRenderManager: GpuBrushRenderManager,
+        getBrushWidthBase: () => number,
+    }) {
         this.canvas = canvas;
         this.device = device;
         this.context = context;
         this.brushRenderManager = brushRenderManager;
+        this.getBrushWidthBase = getBrushWidthBase;
     }
 
 
-    static mount({getCanvas}: {
+    static mount({
+        getCanvas,
+        getBrushWidthBase,
+    }: {
         getCanvas: () => HTMLCanvasElement | null,
+        getBrushWidthBase: () => number,
     }) {
         onMount(() => {
             let runner: GpuRunner | null = null;
@@ -74,7 +85,14 @@ export class GpuRunner {
                         usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
                     });
 
-                    runner = new GpuRunner({canvas, device, context, brushRenderManager});
+                    runner = new GpuRunner({
+                        canvas,
+                        device,
+                        context,
+                        brushRenderManager,
+                        getBrushWidthBase,
+                    });
+
                     brushRenderManager.draw({output: context.getCurrentTexture()});
                     runner.listenForStrokes(signal);
                 } catch (error) {
@@ -105,7 +123,10 @@ export class GpuRunner {
             if (this.activeStroke !== null || event.button !== 0) return;
 
             this.canvas.setPointerCapture(event.pointerId);
-            const stroke = new BrushStroke(brushPointFromEvent(event, this.canvas));
+            const stroke = new BrushStroke({
+                startPoint: brushPointFromEvent(event, this.canvas),
+                brushWidth: this.getBrushWidthBase(),
+            });
             this.activeStroke = {pointerId: event.pointerId, stroke};
             this.brushRenderManager.draw({
                 output: this.context.getCurrentTexture(),

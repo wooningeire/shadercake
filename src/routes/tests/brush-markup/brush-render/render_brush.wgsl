@@ -5,7 +5,6 @@
 
 override canvas_width: f32;
 override canvas_height: f32;
-override dab_diameter: f32;
 
 const grain_tile_size: f32 = 600;
 const grain_strength: f32 = 1.25;
@@ -24,10 +23,11 @@ fn vert(
     @location(0) center_pos: vec2f,
     @location(1) direction: vec2f,
     @location(2) pressure: f32,
+    @location(3) dab_width: f32,
 ) -> VertOut {
     let uv = vec2f(f32(vertex_index & 1u), f32(vertex_index >> 1u));
     
-    let offset = (uv - 0.5) * dab_diameter;
+    let offset = (uv - 0.5) * dab_width;
     let normal = vec2f(-direction.y, direction.x);
     let pixel = center_pos + direction * offset.x + normal * offset.y;
     let position = pixel / vec2f(canvas_width, canvas_height) * vec2f(2, -2) + vec2f(-1, 1);
