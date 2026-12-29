@@ -1,10 +1,10 @@
 const DEFAULT_PRESSURE = 0.8;
 
-type BrushPoint = {
-    x: number,
-    y: number,
-    pressure: number,
-};
+export class BrushPoint {
+    x = 0;
+    y = 0;
+    pressure = 0;
+}
 
 export type BrushStrokeData = {
     brushWidth: number,
@@ -63,7 +63,7 @@ export class BrushStroke {
         };
     }
 
-    extend(points: readonly BrushPoint[], ending = false) {
+    extend(points: Iterable<BrushPoint>, ending = false) {
         const dabs: BrushDab[] = [];
         let replaceFirstDab = false;
 

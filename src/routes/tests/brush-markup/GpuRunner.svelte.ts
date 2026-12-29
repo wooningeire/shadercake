@@ -1,4 +1,5 @@
 import { onMount } from "svelte";
+import type { BrushBspline } from "./BrushBspline";
 import tipSrc from "./abominable_snowman.png";
 import grainSrc from "./tex9.png";
 import { BrushStroke, brushPointFromEvent, type BrushStrokeData } from "./BrushStroke";
@@ -38,11 +39,11 @@ export class GpuRunner {
     static mount({
         getCanvas,
         getBrushWidthBase,
-        onStrokeCommit,
+        onFinishStroke,
     }: {
         getCanvas: () => HTMLCanvasElement | null,
         getBrushWidthBase: () => number,
-        onStrokeCommit: (strokeData: BrushStrokeData) => void,
+        onFinishStroke: (strokeData: BrushStrokeData) => BrushBspline | null,
     }) {
         onMount(() => {
             let runner: GpuRunner | null = null;
@@ -96,7 +97,7 @@ export class GpuRunner {
                     });
 
                     brushRenderManager.draw({output: context.getCurrentTexture()});
-                    runner.listenForStrokes(signal, onStrokeCommit);
+                    runner.listenForStrokes(signal, onFinishStroke);
                 } catch (error) {
                     if (runner === null) {
                         device.destroy();
@@ -118,7 +119,7 @@ export class GpuRunner {
 
     private listenForStrokes(
         signal: AbortSignal,
-        onStrokeCommit: (strokeData: BrushStrokeData) => void,
+        onFinishStroke: (strokeData: BrushStrokeData) => BrushBspline | null,
     ) {
         const canvas = this.canvas;
 
@@ -145,15 +146,20 @@ export class GpuRunner {
 
             const coalesced = event.getCoalescedEvents?.();
             const samples = coalesced?.length ? coalesced : [event];
+            
             const points = samples.map(sample => brushPointFromEvent(sample, this.canvas));
             const {dabs, replaceFirstDab} = this.activeStroke.stroke.extend(points);
             if (dabs.length === 0) return;
+
+
             this.brushRenderManager.draw({
                 output: this.context.getCurrentTexture(),
                 dabs,
                 resetStroke: replaceFirstDab,
             });
         }, {signal});
+
+
 
         const endStroke = (event: PointerEvent) => {
             if (this.activeStroke?.pointerId !== event.pointerId) return;
@@ -163,13 +169,14 @@ export class GpuRunner {
             const {dabs, replaceFirstDab} = stroke.extend(points, true);
             this.activeStroke = null;
 
+            const spline = onFinishStroke(stroke.data);
+
             this.brushRenderManager.draw({
                 output: this.context.getCurrentTexture(),
-                dabs,
-                resetStroke: replaceFirstDab,
+                dabs: spline?.constructDabs() ?? dabs,
+                resetStroke: spline !== null || replaceFirstDab,
                 commitStroke: true,
             });
-            onStrokeCommit(stroke.data);
         };
 
         canvas.addEventListener("pointerup", endStroke, {signal});

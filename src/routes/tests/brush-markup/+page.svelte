@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { BrushStrokeData } from "./BrushStroke";
+import { BrushBspline } from "./BrushBspline";
 import { GpuRunner } from "./GpuRunner.svelte";
 
 let canvas = $state<HTMLCanvasElement | null>(null);
@@ -10,15 +11,22 @@ let brushWidthBase = $state(16);
 type StrokePostprocessing = "none" | "bspline";
 let postprocessing = $state<StrokePostprocessing>("bspline");
 
-const brushStrokes: BrushStrokeData[] = [];
+const brushStrokes: (BrushStrokeData | BrushBspline)[] = [];
 let vectorMarkup = $state("[]");
 
 GpuRunner.mount({
     getCanvas: () => canvas,
     getBrushWidthBase: () => brushWidthBase,
-    onStrokeCommit: (strokeData) => {
-        brushStrokes.push(strokeData);
+    onFinishStroke: (strokeData) => {
+        let spline = null;
+        if (postprocessing === "bspline") {
+            spline = new BrushBspline(strokeData);
+        }
+
+        brushStrokes.push(spline ?? strokeData);
         vectorMarkup = JSON.stringify(brushStrokes, null, 4);
+
+        return spline;
     },
 });
 
