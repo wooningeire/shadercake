@@ -1,3 +1,4 @@
+import { GpuControlPointsRenderManager } from "./GpuControlPointsRenderManager";
 import type { BrushDab } from "../BrushStroke";
 import compositeBrushModuleSrc from "./composite_brush.wgsl?raw";
 import renderBrushModuleSrc from "./render_brush.wgsl?raw";
@@ -7,9 +8,6 @@ const dabStride = dabFloatCount * Float32Array.BYTES_PER_ELEMENT;
 
 
 export class GpuBrushRenderManager {
-    private readonly device: GPUDevice;
-    private readonly tip: GPUTexture;
-    private readonly grain: GPUTexture;
     private readonly stroke: GPUTexture;
     private readonly painting: GPUTexture;
     private readonly dabPipeline: GPURenderPipeline;
@@ -18,25 +16,15 @@ export class GpuBrushRenderManager {
     private readonly compositeBindGroup: GPUBindGroup;
     private dabBuffer: GPUBuffer | null = null;
 
-    constructor({
-        device,
-        format,
-        brushTexture,
-        grainTexture,
-        width,
-        height,
-    }: {
-        device: GPUDevice,
+    constructor(
+        private readonly device: GPUDevice,
         format: GPUTextureFormat,
-        brushTexture: GPUTexture,
-        grainTexture: GPUTexture,
+        private readonly brushTexture: GPUTexture,
+        private readonly grainTexture: GPUTexture,
         width: number,
         height: number,
-    }) {
-        this.device = device;
-        this.tip = brushTexture;
-        this.grain = grainTexture;
-
+        private readonly controlPointsRenderManager: GpuControlPointsRenderManager,
+    ) {
         const size = {width, height};
         this.stroke = device.createTexture({
             label: "active stroke",
@@ -105,6 +93,7 @@ export class GpuBrushRenderManager {
         });
 
         const compositeModule = device.createShaderModule({code: compositeBrushModuleSrc});
+
         this.compositePipeline = device.createRenderPipeline({
             label: "composite brush stroke",
             layout: "auto",
@@ -156,12 +145,15 @@ export class GpuBrushRenderManager {
                 {width: this.painting.width, height: this.painting.height},
             );
         }
+
+        this.controlPointsRenderManager.draw(encoder, output);
+
         this.device.queue.submit([encoder.finish()]);
     }
 
 
     private drawDabs(encoder: GPUCommandEncoder, dabs: readonly BrushDab[], resetStroke: boolean) {
-        if (dabs.length === 0) return;
+        if (dabs.length === 0 && !resetStroke) return;
 
 
         const data = new Float32Array(dabs.length * dabFloatCount);
@@ -198,7 +190,7 @@ export class GpuBrushRenderManager {
         this.dabBuffer?.destroy();
         this.painting.destroy();
         this.stroke.destroy();
-        this.tip.destroy();
-        this.grain.destroy();
+        this.brushTexture.destroy();
+        this.grainTexture.destroy();
     }
 }

@@ -1,30 +1,40 @@
 <script lang="ts">
-import type { BrushStrokeData } from "./BrushStroke";
 import { BrushBspline } from "./BrushBspline";
 import { GpuRunner } from "./GpuRunner.svelte";
+    import { BrushstrokeEntry, type StrokePostprocessing } from "./BrushstrokeEntry";
+    import BrushstrokeEntryList from "./BrushstrokeEntryList.svelte";
 
 let canvas = $state<HTMLCanvasElement | null>(null);
 
 let brushWidthBase = $state(16);
 
 
-type StrokePostprocessing = "none" | "bspline";
 let postprocessing = $state<StrokePostprocessing>("bspline");
 
-const brushStrokes: (BrushStrokeData | BrushBspline)[] = [];
+
+const brushstrokeEntries: BrushstrokeEntry[] = $state([]);
+let selectedBrushstroke = $state<BrushstrokeEntry | null>(null);
 let vectorMarkup = $state("[]");
 
 GpuRunner.mount({
+    getSelectedBrushstroke: () => selectedBrushstroke,
     getCanvas: () => canvas,
     getBrushWidthBase: () => brushWidthBase,
     onFinishStroke: (strokeData) => {
         let spline = null;
-        if (postprocessing === "bspline") {
-            spline = new BrushBspline(strokeData);
+
+        switch (postprocessing) {
+            case "none":
+                brushstrokeEntries.push(new BrushstrokeEntry("none", strokeData));
+                break;
+
+            case "bspline":
+                spline = new BrushBspline(strokeData);
+                brushstrokeEntries.push(new BrushstrokeEntry("bspline", spline));
+                break;
         }
 
-        brushStrokes.push(spline ?? strokeData);
-        vectorMarkup = JSON.stringify(brushStrokes, null, 4);
+        vectorMarkup = JSON.stringify(brushstrokeEntries, null, 4);
 
         return spline;
     },
@@ -72,6 +82,15 @@ const renderVectorMarkup = () => {
 
             bspline
         </label>
+
+        <h3>outliner</h3>
+
+        <BrushstrokeEntryList
+            {brushstrokeEntries}
+            bind:selected={selectedBrushstroke}
+        />
+
+        <h3>text editor</h3>
 
         <textarea
             bind:value={vectorMarkup}

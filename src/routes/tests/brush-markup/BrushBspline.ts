@@ -1,7 +1,7 @@
 import { clamp } from "../2_5d/math";
 import { BrushPoint as BrushPoint, BrushStroke, type BrushStrokeData } from "./BrushStroke";
 
-const positionTolerance = 2;
+const positionTolerance = 2.5;
 const pressureTolerance = 0.5;
 const normalizedTolerance = 1;
 
@@ -110,7 +110,8 @@ class CurveFitter {
 
     curves() {
         if (this.arcLengthOfSegmentStart.at(-1)! === 0) {
-            return [];
+            const point = this.brushPoints[0];
+            return [new Cubic(point, point, point, point)];
         }
 
 
@@ -163,7 +164,7 @@ class CurveFitter {
         const system = new LeastSquaresSolver();
 
         for (let i = startIndex + 1; i < endIndex; i++) {
-            system.add(curve, this.brushPoints[i], this.progressBetween(startIndex, endIndex, i));
+            system.add(curve, this.brushPoints[i], this.progressBetween(i, startIndex, endIndex));
         }
 
         system.solve(curve);

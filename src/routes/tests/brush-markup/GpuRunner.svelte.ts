@@ -1,53 +1,51 @@
 import { onMount } from "svelte";
 import type { BrushBspline } from "./BrushBspline";
+import type { BrushstrokeEntry } from "./BrushstrokeEntry";
 import tipSrc from "./abominable_snowman.png";
 import grainSrc from "./tex9.png";
 import { BrushStroke, brushPointFromEvent, type BrushStrokeData } from "./BrushStroke";
 import { GpuBrushRenderManager } from "./brush-render/GpuBrushRenderManager";
 import { loadBrushTexture } from "./brush-textures/loadBrushTexture";
+import { GpuControlPointsRenderManager } from "./brush-render/GpuControlPointsRenderManager";
 
 
 export class GpuRunner {
-    private readonly canvas: HTMLCanvasElement;
-    private readonly device: GPUDevice;
-    private readonly context: GPUCanvasContext;
-    private readonly brushRenderManager: GpuBrushRenderManager;
-    private readonly getBrushWidthBase: () => number;
     private activeStroke: {pointerId: number, stroke: BrushStroke} | null = null;
 
-    private constructor({
-        canvas,
-        device,
-        context,
-        brushRenderManager,
-        getBrushWidthBase,
-    }: {
-        canvas: HTMLCanvasElement,
-        device: GPUDevice,
-        context: GPUCanvasContext,
-        brushRenderManager: GpuBrushRenderManager,
-        getBrushWidthBase: () => number,
-    }) {
-        this.canvas = canvas;
-        this.device = device;
-        this.context = context;
-        this.brushRenderManager = brushRenderManager;
-        this.getBrushWidthBase = getBrushWidthBase;
-    }
+    private constructor(
+        private readonly canvas: HTMLCanvasElement,
+        private readonly device: GPUDevice,
+        private readonly context: GPUCanvasContext,
+        private readonly controlPointsRenderManager: GpuControlPointsRenderManager,
+        private readonly brushRenderManager: GpuBrushRenderManager,
+        private readonly getBrushWidthBase: () => number,
+    ) {}
 
 
     static mount({
+        getSelectedBrushstroke,
         getCanvas,
         getBrushWidthBase,
         onFinishStroke,
     }: {
+        getSelectedBrushstroke: () => BrushstrokeEntry | null,
         getCanvas: () => HTMLCanvasElement | null,
         getBrushWidthBase: () => number,
         onFinishStroke: (strokeData: BrushStrokeData) => BrushBspline | null,
     }) {
-        onMount(() => {
-            let runner: GpuRunner | null = null;
+        let runner = $state.raw<GpuRunner | null>(null);
 
+        $effect(() => {
+            if (runner === null) return;
+
+            runner.controlPointsRenderManager.select(getSelectedBrushstroke());
+            runner.brushRenderManager.draw({
+                output: runner.context.getCurrentTexture(),
+                resetStroke: runner.activeStroke === null,
+            });
+        });
+
+        onMount(() => {
             const abortController = new AbortController();
             const signal = abortController.signal;
             
@@ -71,15 +69,23 @@ export class GpuRunner {
                     const grainTexture = await loadBrushTexture({device, signal, src: grainSrc});
 
                     const format = gpu.getPreferredCanvasFormat();
+                    
+                    const controlPointsRenderManager = new GpuControlPointsRenderManager(
+                        device,
+                        format,
+                        canvas.width,
+                        canvas.height,
+                    );
 
-                    const brushRenderManager = new GpuBrushRenderManager({
+                    const brushRenderManager = new GpuBrushRenderManager(
                         device,
                         format,
                         brushTexture,
                         grainTexture,
-                        width: canvas.width,
-                        height: canvas.height,
-                    });
+                        canvas.width,
+                        canvas.height,
+                        controlPointsRenderManager,
+                    );
 
                     context.configure({
                         device,
@@ -88,15 +94,15 @@ export class GpuRunner {
                         usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
                     });
 
-                    runner = new GpuRunner({
+                    runner = new GpuRunner(
                         canvas,
                         device,
                         context,
+                        controlPointsRenderManager,
                         brushRenderManager,
                         getBrushWidthBase,
-                    });
+                    );
 
-                    brushRenderManager.draw({output: context.getCurrentTexture()});
                     runner.listenForStrokes(signal, onFinishStroke);
                 } catch (error) {
                     if (runner === null) {
@@ -188,6 +194,7 @@ export class GpuRunner {
 
 
     destroy() {
+        this.controlPointsRenderManager.destroy();
         this.brushRenderManager.destroy();
         this.context.unconfigure();
         this.device.destroy();
