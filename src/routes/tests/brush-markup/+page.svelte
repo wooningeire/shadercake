@@ -80,13 +80,15 @@ const renderVectorMarkup = () => {
         <button onclick={renderVectorMarkup}>render</button>
     </settings-panel>
 
-    <canvas-container>
-        <canvas
-            width={600}
-            height={600}
-            bind:this={canvas}
-        ></canvas>
-    </canvas-container>
+    <canvas-panel>
+        <canvas-container>
+            <canvas
+                width={600}
+                height={600}
+                bind:this={canvas}
+            ></canvas>
+        </canvas-container>
+    </canvas-panel>
 </main>
 
 <style lang="scss">
@@ -118,13 +120,13 @@ textarea {
     min-height: 10em;
 }
 
-canvas-container {
+canvas-panel {
     display: grid;
 
     place-items: center;
 }
 
-canvas {
+canvas-container {
     background: oklch(0.25 0.01 190 / 0.2);
     touch-action: none;
 }
