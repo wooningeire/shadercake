@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { StrokeEntry } from "./StrokeEntry";
+import type { StrokeEntry } from "#lib/vector-brush/StrokeEntry.ts";
 
 let {
     brushstrokeEntries,

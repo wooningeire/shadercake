@@ -1,7 +1,7 @@
 <script lang="ts">
 import { onDestroy, onMount } from "svelte";
 import { vec3 } from "wgpu-matrix";
-import { Silhouette } from "./polyblob/Silhouette.svelte";
+import { SilhouetteInput } from "./viewport/SilhouetteInput.svelte";
 import { GpuRunner } from "./GpuRunner.svelte";
 import { createBsplineTriangleStrip } from "./polyblob/sampleClosedBspline";
 import {
@@ -13,7 +13,6 @@ import {
 import {
     createMeshBlend,
     createMeshesByAxis,
-    SKETCH_VIEWS,
     type MeshesByAxis,
 } from "./polyblob/meshesByAxis";
 import { Bspline, orthoViews, Polyblob, type OrthoView } from "./polyblob/Polyblob.svelte";
@@ -40,6 +39,12 @@ onMount(async () => {
         canvas: mainCanvasState.canvas,
         signal: abortController.signal,
     });
+
+    if (runner !== null && !abortController.signal.aborted) {
+        const input = new SilhouetteInput(mainCanvasState.canvas, mainCanvasState, polyblobs, runner.controlPoints);
+        mainCanvasState.input = input;
+        input.listenForStrokes(abortController.signal);
+    }
 });
 
 onDestroy(() => {
@@ -102,18 +107,6 @@ const addView = () => {
 };
 
 
-const beginDrawSilhouette = (view: OrthoView) => {
-    const polyblob = store.selectedPolyblob;
-    if (polyblob === null || !SKETCH_VIEWS.includes(view)) return;
-
-    return (silhouette: Silhouette) => {
-        if (store.selectedPolyblob === polyblob) {
-            polyblob.views.set(view, silhouette);
-        }
-    };
-};
-
-
 const bsplineStrips = $derived.by(() => {
     const strips: Float32Array[] = [];
 
@@ -171,26 +164,12 @@ const meshStrips = $derived.by(() => {
 });
 
 const mainCanvasState = new OrbitCanvasState();
-const silhouette = $derived.by(() => {
-    const view = mainCanvasState.currentOrthoView;
-    if (view === null) {
-        return null;
-    }
-
-    const outline = store.selectedPolyblob?.views.get(view);
-    if (outline instanceof Silhouette) {
-        return outline;
-    }
-
-    return null;
-});
 
 $effect(() => {
-    silhouette?.project(mainCanvasState.projection);
+    mainCanvasState.input?.showSelection();
 
     runner?.draw({
         camera: mainCanvasState.camera,
-        controls: silhouette?.entry ?? null,
         bsplineStrips,
         meshStrips,
         sketchPreviewStrip: mainCanvasState.sketchPreviewStrip,
@@ -250,8 +229,6 @@ const setMainCanvasOrhtoView = (view: OrthoView) => {
     <canvas-container>
         <OrbitCanvas
             canvasState={mainCanvasState}
-            {silhouette}
-            {beginDrawSilhouette}
             width={600}
             height={600}
         />

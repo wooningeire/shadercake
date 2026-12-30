@@ -1,27 +1,12 @@
 import type { Vec3 } from "wgpu-matrix";
 import type { Camera } from "../camera/Camera.svelte";
-import { BrushPoint } from "../../vector-brush/StrokeDraw";
+import type { BrushPoint } from "#lib/vector-brush/StrokeDraw.ts";
 
 
 const MIN_OUTLINE_AREA = 16;
 const PREVIEW_HALF_WIDTH_PX = 1;
 
-export type SketchPoint = {
-    x: number,
-    y: number,
-};
-
-
-export const normalizeCanvasPoint = (event: PointerEvent, canvas: HTMLCanvasElement): SketchPoint => {
-    const bounds = canvas.getBoundingClientRect();
-    return {
-        x: (event.clientX - bounds.left) * canvas.width / bounds.width,
-        y: (event.clientY - bounds.top) * canvas.height / bounds.height,
-    };
-};
-
-
-export const createSketchPreviewStrip = (points: readonly SketchPoint[], canvas: HTMLCanvasElement) => {
+export const createSketchPreviewStrip = (points: readonly BrushPoint[], canvas: HTMLCanvasElement) => {
     const sketchOverlayVerts = new Float32Array(points.length * 6);
 
     const clipScaleX = 2 / canvas.width;
@@ -51,7 +36,7 @@ export const createSketchPreviewStrip = (points: readonly SketchPoint[], canvas:
 };
 
 
-export const hasOutlineArea = (outline: readonly SketchPoint[]) => {
+export const hasOutlineArea = (outline: readonly BrushPoint[]) => {
     let areaDouble = 0;
     for (const [index, start] of outline.entries()) {
         const end = outline[(index + 1) % outline.length];

@@ -1,7 +1,6 @@
-import { BrushBspline } from "./BrushBspline";
-import type { BrushStrokeData } from "./StrokeDraw";
-import { StrokeEntry, type StrokePostprocessing } from "./StrokeEntry";
-import type { StrokeHitTester } from "./StrokeHitTester";
+import { BrushBspline } from "#lib/vector-brush/BrushBspline.ts";
+import type { BrushStrokeData } from "#lib/vector-brush/StrokeDraw.ts";
+import { StrokeEntry, type StrokePostprocessing } from "#lib/vector-brush/StrokeEntry.ts";
 
 
 export class DrawingState {
@@ -33,14 +32,5 @@ export class DrawingState {
 
     updateMarkup() {
         this.vectorMarkup = JSON.stringify(this.entries, null, 4);
-    }
-
-
-    hit(tester: StrokeHitTester, insert: boolean, select: boolean) {
-        if (select) {
-            return tester.find(this.entries, insert);
-        }
-
-        return tester.hit(this.selected, insert);
     }
 }

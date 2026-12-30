@@ -1,24 +1,12 @@
 import { Camera } from "../camera/Camera.svelte";
 import { CameraOrbit } from "../camera/CameraOrbit.svelte";
 import type { OrthoView } from "../polyblob/Polyblob.svelte";
-import { type SketchPoint, SketchProjection } from "./sketchOutline";
-import type { Silhouette, SilhouetteEdit } from "../polyblob/Silhouette.svelte";
-
-
-export type CommitOutlineHandler = (silhouette: Silhouette) => void;
-
-export class ActiveOutline {
-    constructor(
-        readonly pointerId: number,
-        readonly canvas: HTMLCanvasElement,
-        readonly points: SketchPoint[],
-        readonly commit: CommitOutlineHandler,
-        readonly edit: SilhouetteEdit | null,
-    ) {}
-}
+import { SketchProjection } from "./sketchOutline";
+import type { SilhouetteInput } from "./SilhouetteInput.svelte";
 
 
 export class OrbitCanvasState {
+    input = $state.raw<SilhouetteInput | null>(null);
     canvas = $state<HTMLCanvasElement | null>(null);
     currentOrthoView = $state.raw<OrthoView | null>(null);
     sketchPreviewStrip = $state.raw<Float32Array | null>(null);

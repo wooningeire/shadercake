@@ -1,5 +1,5 @@
-import { GpuControlPointsRenderManager } from "./GpuControlPointsRenderManager";
-import type { BrushDab } from "../StrokeDraw";
+import { GpuControlPointsRenderManager } from "#lib/vector-brush/GpuControlPointsRenderManager.ts";
+import type { BrushDab } from "#lib/vector-brush/StrokeDraw.ts";
 import compositeBrushModuleSrc from "./composite_brush.wgsl?raw";
 import renderBrushModuleSrc from "./render_brush.wgsl?raw";
 

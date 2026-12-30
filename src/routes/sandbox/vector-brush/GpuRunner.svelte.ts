@@ -5,7 +5,7 @@ import grainSrc from "./tex9.png";
 import { BrushInput } from "./BrushInput";
 import { GpuBrushRenderManager } from "./brush-render/GpuBrushRenderManager";
 import { loadBrushTexture } from "./brush-textures/loadBrushTexture";
-import { GpuControlPointsRenderManager } from "./brush-render/GpuControlPointsRenderManager";
+import { GpuControlPointsRenderManager } from "#lib/vector-brush/GpuControlPointsRenderManager.ts";
 
 
 export class GpuRunner {

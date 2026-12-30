@@ -1,45 +1,40 @@
 import type { Vec3 } from "wgpu-matrix";
-import { BrushBspline } from "../../vector-brush/BrushBspline";
-import { BrushPoint, BrushStrokeData } from "../../vector-brush/StrokeDraw";
-import { StrokeEntry } from "../../vector-brush/StrokeEntry";
-import { StrokeEdit } from "../../vector-brush/StrokeEdit";
-import { StrokeHitTester } from "../../vector-brush/StrokeHitTester";
-import { hasOutlineArea, type SketchPoint, type SketchProjection } from "../viewport/sketchOutline";
+import { BrushBspline } from "#lib/vector-brush/BrushBspline.ts";
+import type { BrushStrokeData } from "#lib/vector-brush/StrokeDraw.ts";
+import { StrokeEntry } from "#lib/vector-brush/StrokeEntry.ts";
+import { hasOutlineArea, type SketchProjection } from "../viewport/sketchOutline";
+import type { Polyblob } from "./Polyblob.svelte";
 
 
 const samplesPerCurve = 32;
 
-export class Silhouette {
+export class Silhouette extends StrokeEntry<"bspline"> {
     samples = $state.raw<Vec3[]>([]);
 
     private constructor(
-        readonly entry: StrokeEntry<"bspline">,
+        readonly owner: Polyblob,
+        stroke: BrushStrokeData,
         private projection: SketchProjection,
     ) {
+        super("bspline", new BrushBspline(stroke));
         this.update();
     }
 
-    static fit(points: readonly SketchPoint[], projection: SketchProjection) {
+    static fit(owner: Polyblob, stroke: BrushStrokeData, projection: SketchProjection) {
+        const {points} = stroke;
         if (!hasOutlineArea(points)) {
             return null;
         }
 
-        const first = new BrushPoint(points[0].x, points[0].y);
-        const stroke = new BrushStrokeData(1, first);
+        const first = points[0];
+        const last = points[points.length - 1];
 
-        for (let i = 1; i < points.length; i++) {
-            const point = points[i];
-            if (i === points.length - 1 && point.x === first.x && point.y === first.y) {
-                break;
-            }
-
-            stroke.points.push(new BrushPoint(point.x, point.y));
+        if (last.x === first.x && last.y === first.y) {
+            points.pop();
         }
 
-        stroke.points.push(first);
-        const entry = new StrokeEntry("bspline", new BrushBspline(stroke));
-
-        return new Silhouette(entry, projection);
+        points.push(first);
+        return new Silhouette(owner, stroke, projection);
     }
 
 
@@ -48,7 +43,7 @@ export class Silhouette {
             return;
         }
 
-        for (const curve of this.entry.data.curves) {
+        for (const curve of this.data.curves) {
             projection.reproject(curve.start, this.projection);
             projection.reproject(curve.startTan, this.projection);
             projection.reproject(curve.endTan, this.projection);
@@ -60,47 +55,12 @@ export class Silhouette {
     update() {
         const samples: Vec3[] = [];
 
-        for (const curve of this.entry.data.curves) {
+        for (const curve of this.data.curves) {
             for (let i = 0; i < samplesPerCurve; i++) {
                 samples.push(this.projection.sample(curve.sample(i / samplesPerCurve)));
             }
         }
 
         this.samples = samples;
-    }
-
-
-    beginEdit(pointer: SketchPoint, insert: boolean) {
-        const tester = new StrokeHitTester(new BrushPoint(pointer.x, pointer.y));
-        const hit = tester.hit(this.entry, insert);
-        if (hit === null) {
-            return null;
-        }
-
-        const edit = new StrokeEdit(hit);
-        if (edit.changed) {
-            this.update();
-        }
-
-        return new SilhouetteEdit(this, edit);
-    }
-}
-
-
-export class SilhouetteEdit {
-    constructor(
-        readonly silhouette: Silhouette,
-        private readonly edit: StrokeEdit,
-    ) {}
-
-    move(pointer: SketchPoint) {
-        if (this.edit.move(new BrushPoint(pointer.x, pointer.y))) {
-            this.silhouette.update();
-        }
-    }
-
-    cancel() {
-        this.edit.cancel();
-        this.silhouette.update();
     }
 }

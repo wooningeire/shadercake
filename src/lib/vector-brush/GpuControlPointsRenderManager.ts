@@ -1,6 +1,6 @@
-import { BrushBspline } from "../BrushBspline";
-import { BrushStrokeData, type BrushPoint } from "../StrokeDraw";
-import { StrokeEntry } from "../StrokeEntry";
+import { BrushBspline } from "./BrushBspline";
+import { BrushStrokeData, type BrushPoint } from "./StrokeDraw";
+import { StrokeEntry } from "./StrokeEntry";
 import shaderSrc from "./control_points.wgsl?raw";
 
 const stride = 4 * Float32Array.BYTES_PER_ELEMENT;

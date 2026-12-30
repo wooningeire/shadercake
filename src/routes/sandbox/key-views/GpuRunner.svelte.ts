@@ -5,12 +5,11 @@ import { GpuBsplineRenderManager } from "./bspline/GpuBsplineRenderManager.svelt
 import { GpuMeshRenderManager } from "./mesh/GpuMeshRenderManager.svelte";
 import type { MeshStrip } from "./polyblob/createMeshFromViews";
 import matcapSrc from "#lib/assets/matcap-test.png";
-import { GpuControlPointsRenderManager } from "../vector-brush/brush-render/GpuControlPointsRenderManager";
-import type { StrokeEntry } from "../vector-brush/StrokeEntry";
+import { GpuControlPointsRenderManager } from "#lib/vector-brush/GpuControlPointsRenderManager.ts";
 
 export class GpuRunner {
     private constructor(
-        private readonly controlPoints: GpuControlPointsRenderManager,
+        readonly controlPoints: GpuControlPointsRenderManager,
         private readonly device: GPUDevice,
         private readonly context: GPUCanvasContext,
         private readonly depthTexture: GPUTexture,
@@ -145,13 +144,11 @@ export class GpuRunner {
 
     draw({
         camera,
-        controls,
         bsplineStrips,
         meshStrips,
         sketchPreviewStrip,
     }: {
         camera: Camera,
-        controls: StrokeEntry | null,
         bsplineStrips: Float32Array[],
         meshStrips: MeshStrip[],
         sketchPreviewStrip: Float32Array | null,
@@ -219,8 +216,6 @@ export class GpuRunner {
 
         renderPassEncoder.end();
 
-        this.controlPoints.select(controls, true);
-        this.controlPoints.highlight(controls);
         this.controlPoints.draw(commandEncoder, output);
 
         this.device.queue.submit([commandEncoder.finish()]);
