@@ -1,12 +1,12 @@
 import { StrokeInput } from "#lib/vector-brush/StrokeInput.svelte.ts";
 import { BrushStrokeData, type BrushPoint } from "#lib/vector-brush/StrokeDraw.ts";
 import type { StrokeEntry } from "#lib/vector-brush/StrokeEntry.ts";
-import type { GpuControlPointsRenderManager } from "#lib/vector-brush/GpuControlPointsRenderManager.ts";
 import { store } from "../Store.svelte";
 import { SKETCH_VIEWS } from "../polyblob/meshesByAxis";
 import type { OrthoView, Polyblob } from "../polyblob/Polyblob.svelte";
 import { Silhouette } from "../polyblob/Silhouette.svelte";
-import { createSketchPreviewStrip, type SketchProjection } from "./sketchOutline";
+import { createSketchPreviewStrip } from "./sketchOutline";
+import { isProjectedOutline, ProjectedBspline, ProjectedSilhouette } from "./ProjectedOutline";
 import type { OrbitCanvasState } from "./OrbitCanvasState.svelte";
 
 
@@ -31,28 +31,26 @@ class Outline extends BrushStrokeData {
 
 
 export class SilhouetteInput extends StrokeInput<Outline> {
-    private projection: SketchProjection | null = null;
+    sketchPreviewStrip = $state.raw<Float32Array | null>(null);
 
     constructor(
         canvas: HTMLCanvasElement,
         private readonly state: OrbitCanvasState,
         private readonly polyblobs: ReadonlyMap<string, Polyblob>,
-        private readonly controls: GpuControlPointsRenderManager,
     ) {
         super(canvas);
     }
 
-    showSelection() {
+    cancelStaleEdit() {
         const selected = this.selected;
-        if (this.edit && this.edit.entry !== selected) {
-            this.cancel();
+        const entry = this.edit?.entry ?? null;
+        if (!isProjectedOutline(entry)) {
+            return;
         }
 
-        const projection = this.state.projection;
-        this.controls.select(selected, projection !== this.projection);
-        this.projection = projection;
-
-        this.controls.highlight(this.target);
+        if (entry.outline !== selected?.outline || entry.projection !== selected.projection) {
+            this.cancel();
+        }
     }
 
     private outline(owner: Polyblob | null) {
@@ -62,20 +60,25 @@ export class SilhouetteInput extends StrokeInput<Outline> {
         }
 
         const outline = owner.views.get(view);
-        if (outline instanceof Silhouette) {
-            outline.project(this.state.projection);
-            return outline;
+        if (!outline) {
+            return null;
         }
 
-        return null;
+        if (outline instanceof Silhouette) {
+            return new ProjectedSilhouette(owner, outline, this.state.projection);
+        }
+
+        return new ProjectedBspline(owner, outline, this.state.projection);
     }
 
+    private readonly selection = $derived(this.outline(store.selectedPolyblob));
+
     get selected() {
-        return this.outline(store.selectedPolyblob);
+        return this.selection;
     }
 
     protected readonly entries = $derived.by(() => {
-        const entries: Silhouette[] = [];
+        const entries: StrokeEntry[] = [];
         for (const owner of this.polyblobs.values()) {
             const outline = this.outline(owner);
             if (outline !== null) {
@@ -88,7 +91,7 @@ export class SilhouetteInput extends StrokeInput<Outline> {
 
     protected selectEntry(entry: StrokeEntry | null) {
         const view = this.state.currentOrthoView;
-        if (entry instanceof Silhouette) {
+        if (isProjectedOutline(entry)) {
             store.selectedPolyblob = entry.owner;
         } else if (view && SKETCH_VIEWS.includes(view)) {
             store.selectedPolyblob = null;
@@ -111,17 +114,17 @@ export class SilhouetteInput extends StrokeInput<Outline> {
             stroke.append(point);
         }
 
-        this.state.sketchPreviewStrip = createSketchPreviewStrip(stroke.points, this.canvas);
+        this.sketchPreviewStrip = createSketchPreviewStrip(stroke.points, this.canvas);
     }
 
     protected finishStroke(stroke: Outline, point: BrushPoint | null) {
-        this.state.sketchPreviewStrip = null;
+        this.sketchPreviewStrip = null;
         if (!point || stroke.owner !== store.selectedPolyblob || stroke.view !== this.state.currentOrthoView) {
             return;
         }
 
         stroke.append(point);
-        const outline = Silhouette.fit(stroke.owner, stroke, this.state.projection);
+        const outline = Silhouette.fit(stroke, this.state.projection);
 
         if (outline !== null) {
             stroke.owner.views.set(stroke.view, outline);
@@ -129,9 +132,8 @@ export class SilhouetteInput extends StrokeInput<Outline> {
     }
 
     protected drawEdit(entry: StrokeEntry) {
-        if (entry instanceof Silhouette) {
+        if (isProjectedOutline(entry)) {
             entry.update();
-            this.controls.select(this.selected, true);
         }
     }
 }

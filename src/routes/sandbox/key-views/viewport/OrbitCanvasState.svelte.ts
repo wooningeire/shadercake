@@ -2,14 +2,11 @@ import { Camera } from "../camera/Camera.svelte";
 import { CameraOrbit } from "../camera/CameraOrbit.svelte";
 import type { OrthoView } from "../polyblob/Polyblob.svelte";
 import { SketchProjection } from "./sketchOutline";
-import type { SilhouetteInput } from "./SilhouetteInput.svelte";
 
 
 export class OrbitCanvasState {
-    input = $state.raw<SilhouetteInput | null>(null);
     canvas = $state<HTMLCanvasElement | null>(null);
     currentOrthoView = $state.raw<OrthoView | null>(null);
-    sketchPreviewStrip = $state.raw<Float32Array | null>(null);
     readonly ortho = $derived(this.currentOrthoView !== null);
 
     readonly orbit = new CameraOrbit();

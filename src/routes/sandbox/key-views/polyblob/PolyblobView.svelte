@@ -1,23 +1,31 @@
 <script lang="ts">
-    import OrbitCanvas from "../viewport/OrbitCanvas.svelte";
-    import { OrbitCanvasState } from "../viewport/OrbitCanvasState.svelte";
-import type { Bspline, OrthoView } from "./Polyblob.svelte";
-import type { Silhouette } from "./Silhouette.svelte";
+import type { GpuRunner } from "../GpuRunner.svelte";
+import type { Scene } from "../Scene.svelte";
+import OrbitCanvas from "../viewport/OrbitCanvas.svelte";
+import { OrbitCanvasState } from "../viewport/OrbitCanvasState.svelte";
+import type { OrthoView } from "./Polyblob.svelte";
+
 
 let {
-    bspline,
+    scene,
+    runner,
     view,
 }: {
-    bspline: Bspline | Silhouette,
+    scene: Scene,
+    runner: GpuRunner | null,
     view: OrthoView,
 } = $props();
 
 const canvasState = new OrbitCanvasState();
+canvasState.camera.orthoHeightY = 2.5;
 </script>
 
 <polyblob-view>
     <OrbitCanvas
         {canvasState}
+        {scene}
+        {runner}
+        fixedView={view}
     />
 
     <view-label>

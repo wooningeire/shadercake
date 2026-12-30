@@ -1,6 +1,7 @@
 import type { Vec3 } from "wgpu-matrix";
 import type { Camera } from "../camera/Camera.svelte";
-import type { BrushPoint } from "#lib/vector-brush/StrokeDraw.ts";
+import { BrushPoint } from "#lib/vector-brush/StrokeDraw.ts";
+import { Cubic } from "#lib/vector-brush/Cubic.ts";
 
 
 const MIN_OUTLINE_AREA = 16;
@@ -73,9 +74,35 @@ export class SketchProjection {
         ]);
     }
 
-    reproject(point: BrushPoint, previous: SketchProjection) {
-        const ratio = this.scale / previous.scale;
-        point.x = this.originX + (point.x - previous.originX) * ratio;
-        point.y = this.originY + (point.y - previous.originY) * ratio;
+    inverse() {
+        return new SketchProjection(1 / this.scale, -this.originX / this.scale, this.originY / this.scale);
+    }
+
+    point(x: number, y: number) {
+        return new BrushPoint(this.originX + x * this.scale, this.originY - y * this.scale);
+    }
+
+    closedCurves(curves: readonly Cubic[]) {
+        const projected: Cubic[] = [];
+        const first = this.point(curves[0].start.x, curves[0].start.y);
+        let start = first;
+
+        for (const [index, curve] of curves.entries()) {
+            let end = first;
+            if (index < curves.length - 1) {
+                end = this.point(curve.end.x, curve.end.y);
+            }
+
+            projected.push(new Cubic(
+                start,
+                this.point(curve.startTan.x, curve.startTan.y),
+                this.point(curve.endTan.x, curve.endTan.y),
+                end,
+            ));
+
+            start = end;
+        }
+
+        return projected;
     }
 }

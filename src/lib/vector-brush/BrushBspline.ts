@@ -192,7 +192,13 @@ export class BrushBspline {
     readonly brushWidth: number;
     readonly curves: Cubic[];
 
-    constructor(strokeData: BrushStrokeData) {
+    constructor(strokeData: BrushStrokeData | Cubic[]) {
+        if (Array.isArray(strokeData)) {
+            this.brushWidth = 1;
+            this.curves = strokeData;
+            return;
+        }
+
         this.brushWidth = strokeData.brushWidth;
         this.curves = new CurveFitter(strokeData.points).curves();
     }

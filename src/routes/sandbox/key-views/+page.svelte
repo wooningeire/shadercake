@@ -1,23 +1,9 @@
 <script lang="ts">
 import { onDestroy, onMount } from "svelte";
-import { vec3 } from "wgpu-matrix";
-import { SilhouetteInput } from "./viewport/SilhouetteInput.svelte";
 import { GpuRunner } from "./GpuRunner.svelte";
-import { createBsplineTriangleStrip } from "./polyblob/sampleClosedBspline";
-import {
-    createBasisMeshesFromReferenceViews,
-    findLoftSections,
-    type ReferenceViewCurve,
-    type MeshStrip,
-} from "./polyblob/createMeshFromViews";
-import {
-    createMeshBlend,
-    createMeshesByAxis,
-    type MeshesByAxis,
-} from "./polyblob/meshesByAxis";
+import { Scene } from "./Scene.svelte";
 import { Bspline, orthoViews, Polyblob, type OrthoView } from "./polyblob/Polyblob.svelte";
 import PolyblobListItem from "./polyblob/PolyblobListItem.svelte";
-import { SvelteMap } from "svelte/reactivity";
 import { store } from "./Store.svelte";
 import OrbitCanvas from "./viewport/OrbitCanvas.svelte";
 import { OrbitCanvasState } from "./viewport/OrbitCanvasState.svelte";
@@ -28,23 +14,12 @@ const abortController = new AbortController();
 
 
 onMount(async () => {
-    if (mainCanvasState.canvas === null) throw new TypeError("canvas not loaded");
-
     const polyblob = addPolyblob();
     polyblob.views.set(orthoViews.facingNegX, createDefaultSpline());
     polyblob.views.set(orthoViews.facingNegY, createDefaultSpline());
     polyblob.views.set(orthoViews.facingNegZ, createDefaultSpline());
 
-    runner = await GpuRunner.create({
-        canvas: mainCanvasState.canvas,
-        signal: abortController.signal,
-    });
-
-    if (runner !== null && !abortController.signal.aborted) {
-        const input = new SilhouetteInput(mainCanvasState.canvas, mainCanvasState, polyblobs, runner.controlPoints);
-        mainCanvasState.input = input;
-        input.listenForStrokes(abortController.signal);
-    }
+    runner = await GpuRunner.create(abortController.signal);
 });
 
 onDestroy(() => {
@@ -55,7 +30,8 @@ onDestroy(() => {
 
 
 
-const polyblobs = $state(new SvelteMap<string, Polyblob>());
+const scene = new Scene();
+const {polyblobs} = scene;
 
 const addPolyblob = () => {
     let id: string;
@@ -107,74 +83,7 @@ const addView = () => {
 };
 
 
-const bsplineStrips = $derived.by(() => {
-    const strips: Float32Array[] = [];
-
-    for (const polyblob of polyblobs.values()) {
-        for (const [orthoView, spline] of polyblob.views) {
-            strips.push(createBsplineTriangleStrip(spline.samples, orthoView));
-        }
-    }
-
-    return strips;
-});
-
-const mesherInputs = $derived.by(() => {
-    const referenceViewCurves: ReferenceViewCurve[][] = [];
-    const axisMeshSets: MeshesByAxis[] = [];
-
-
-    for (const polyblob of polyblobs.values()) {
-        const negXPoints = polyblob.views.get(orthoViews.facingNegX)?.samples ?? null;
-        const negYPoints = polyblob.views.get(orthoViews.facingNegY)?.samples ?? null;
-        const negZPoints = polyblob.views.get(orthoViews.facingNegZ)?.samples ?? null;
-
-        if (negZPoints !== null) {
-            const meshesByAxis = createMeshesByAxis(polyblob.views);
-            if (meshesByAxis !== null) {
-                axisMeshSets.push(meshesByAxis);
-            }
-        } else if (negXPoints !== null && negYPoints !== null) {
-            referenceViewCurves.push(findLoftSections(negXPoints, negYPoints));
-        }
-    }
-
-    return { referenceViewCurves, axisMeshSets };
-});
-
-const meshStrips = $derived.by(() => {
-    const strips: MeshStrip[] = [];
-
-    const turnFromFront = mainCanvasState.orbit.long - orthoViews.facingNegY.long;
-    const sideViewFac = Math.sin(turnFromFront) ** 2;
-
-    for (const referenceViewCurve of mesherInputs.referenceViewCurves) {
-        strips.push(...createBasisMeshesFromReferenceViews(referenceViewCurve, sideViewFac));
-    }
-
-
-    if (mesherInputs.axisMeshSets.length > 0) {
-        const cameraForward = vec3.transformMat4([0, 0, -1], mainCanvasState.orbit.orientation);
-        for (const meshesByAxis of mesherInputs.axisMeshSets) {
-            strips.push(...createMeshBlend(meshesByAxis, cameraForward));
-        }
-    }
-
-    return strips;
-});
-
 const mainCanvasState = new OrbitCanvasState();
-
-$effect(() => {
-    mainCanvasState.input?.showSelection();
-
-    runner?.draw({
-        camera: mainCanvasState.camera,
-        bsplineStrips,
-        meshStrips,
-        sketchPreviewStrip: mainCanvasState.sketchPreviewStrip,
-    });
-});
 
 
 const setMainCanvasOrhtoView = (view: OrthoView) => {
@@ -211,9 +120,10 @@ const setMainCanvasOrhtoView = (view: OrthoView) => {
                     <notice->select an ortho camera angle before adding a view</notice->
                 {/if}
 
-                {#each store.selectedPolyblob.views as [view, bspline]}
+                {#each store.selectedPolyblob.views as [view] (view)}
                     <PolyblobView
-                        {bspline}
+                        {scene}
+                        {runner}
                         {view}
                     />
                 {:else}
@@ -228,6 +138,8 @@ const setMainCanvasOrhtoView = (view: OrthoView) => {
 
     <canvas-container>
         <OrbitCanvas
+            {scene}
+            {runner}
             canvasState={mainCanvasState}
             width={600}
             height={600}

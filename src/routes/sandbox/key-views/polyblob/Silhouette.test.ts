@@ -2,7 +2,8 @@ import { assert, expect, test } from "vitest";
 import { BrushPoint, BrushStrokeData } from "#lib/vector-brush/StrokeDraw.ts";
 import { StrokeHitTester } from "#lib/vector-brush/StrokeHitTester.ts";
 import { StrokeEdit } from "#lib/vector-brush/StrokeEdit.ts";
-import { Polyblob } from "./Polyblob.svelte";
+import { ProjectedBspline, ProjectedSilhouette } from "../viewport/ProjectedOutline";
+import { Bspline, Polyblob } from "./Polyblob.svelte";
 import { SketchProjection } from "../viewport/sketchOutline";
 import { Silhouette } from "./Silhouette.svelte";
 
@@ -21,14 +22,15 @@ const createSilhouette = () => {
         new BrushPoint(100, 100),
     );
 
-    const silhouette = Silhouette.fit(owner, stroke, new SketchProjection(100, 100, 100));
+    const projection = new SketchProjection(100, 100, 100);
+    const silhouette = Silhouette.fit(stroke, projection);
     assert.isNotNull(silhouette);
 
-    return silhouette;
+    return new ProjectedSilhouette(owner, silhouette, projection);
 };
 
 
-const beginEdit = (silhouette: Silhouette, pointer: BrushPoint, insert: boolean) => {
+const beginEdit = (silhouette: ProjectedSilhouette | ProjectedBspline, pointer: BrushPoint, insert: boolean) => {
     const hit = new StrokeHitTester(pointer).hit(silhouette, insert);
     assert.isNotNull(hit);
 
@@ -51,22 +53,25 @@ test("dragging the closing knot moves both handles and updates the outline", () 
 
     expect(last.endTan.x).toBeCloseTo(incoming + 25);
     expect(curves[0].startTan.x).toBeCloseTo(outgoing + 25);
-    expect(silhouette.samples[0]).toEqual(new Float32Array([0.25, -0.5, 0]));
+    expect(silhouette.outline.samples[0]).toEqual(new Float32Array([0.25, -0.5, 0]));
 
     edit.cancel();
     silhouette.update();
-    expect(silhouette.samples[0]).toEqual(new Float32Array(3));
+    expect(silhouette.outline.samples[0]).toEqual(new Float32Array(3));
 });
 
 
 test("insertion after zoom and pan preserves closure and can be cancelled", () => {
-    const silhouette = createSilhouette();
+    const original = createSilhouette();
+    const originalCurves = original.outline.curves;
+    const samples = original.outline.samples;
+
+    const silhouette = new ProjectedSilhouette(original.owner, original.outline, new SketchProjection(200, 50, 75));
     const curves = silhouette.data.curves;
     const count = curves.length;
 
-    const samples = silhouette.samples;
-    silhouette.project(new SketchProjection(200, 50, 75));
-    expect(silhouette.samples).toBe(samples);
+    expect(original.data.curves[0].start.x).toBe(100);
+    expect(silhouette.outline.curves).toBe(originalCurves);
 
     const last = curves[count - 1];
     expect(last.end.x).toBe(50);
@@ -83,13 +88,13 @@ test("insertion after zoom and pan preserves closure and can be cancelled", () =
     edit.cancel();
     silhouette.update();
     expect(curves[count - 1]).toBe(last);
-    expect(silhouette.samples).toEqual(samples);
+    expect(silhouette.outline.samples).toEqual(samples);
 });
 
 
 test("dragging between controls translates the full outline in view space", () => {
     const silhouette = createSilhouette();
-    const samples = silhouette.samples;
+    const samples = silhouette.outline.samples;
     const curve = silhouette.data.curves[0];
 
     const pointer = curve.sample(0.5);
@@ -99,7 +104,38 @@ test("dragging between controls translates the full outline in view space", () =
     silhouette.update();
 
     for (const [index, sample] of samples.entries()) {
-        expect(silhouette.samples[index][0]).toBeCloseTo(sample[0] + 0.25);
-        expect(silhouette.samples[index][1]).toBeCloseTo(sample[1] + 0.5);
+        expect(silhouette.outline.samples[index][0]).toBeCloseTo(sample[0] + 0.25);
+        expect(silhouette.outline.samples[index][1]).toBeCloseTo(sample[1] + 0.5);
     }
+});
+
+
+test("editing a default spline in a preview updates the main view without moving its camera", () => {
+    const owner = new Polyblob({
+        id: "a",
+        label: "a",
+    });
+
+    const outline = new Bspline([
+        new Float32Array([0, 0, 0]),
+        new Float32Array([1, 0, 0]),
+        new Float32Array([1, 1, 0]),
+        new Float32Array([0, 1, 0]),
+    ]);
+
+    const preview = new ProjectedBspline(owner, outline, new SketchProjection(40, 50, 50));
+    const edit = beginEdit(preview, new BrushPoint(50, 50), false);
+    edit.move(new BrushPoint(60, 30));
+
+    preview.update();
+    const main = new ProjectedBspline(owner, outline, new SketchProjection(100, 300, 300));
+
+    expect(main.data.points[0]).toEqual(new BrushPoint(325, 250));
+    expect(main.data.points.at(-1)).toBe(main.data.points[0]);
+    expect(outline.points).toHaveLength(4);
+
+    edit.cancel();
+    preview.update();
+
+    expect(outline.points[0]).toEqual(new Float32Array(3));
 });

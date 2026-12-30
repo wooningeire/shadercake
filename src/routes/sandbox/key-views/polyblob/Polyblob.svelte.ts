@@ -6,11 +6,12 @@ import type { Silhouette } from "./Silhouette.svelte";
 
 
 export class Bspline {
-    // Control points are in view space: screen right, screen up, and camera depth.
-    readonly samples: Vec3[];
+    // coords in screen space
+    points = $state.raw<Vec3[]>()!;
+    readonly samples = $derived(sampleClosedBspline(this.points));
 
     constructor(points: Vec3[]) {
-        this.samples = sampleClosedBspline(points);
+        this.points = points;
     }
 }
 

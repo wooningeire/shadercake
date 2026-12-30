@@ -1,21 +1,45 @@
 <script lang="ts">
 import { Draggable } from "@vaie/hui";
+import { getAbortSignal } from "svelte";
+import type { GpuRunner } from "../GpuRunner.svelte";
+import type { OrthoView } from "../polyblob/Polyblob.svelte";
+import type { Scene } from "../Scene.svelte";
 import { OrbitCanvasState } from "./OrbitCanvasState.svelte";
+import { SilhouetteInput } from "./SilhouetteInput.svelte";
 
 
 let {
-    canvasState = $bindable(),
+    canvasState,
+    scene,
+    runner,
+    fixedView,
     width = 100,
     height = 100,
 }: {
     canvasState: OrbitCanvasState,
+    scene: Scene,
+    runner: GpuRunner | null,
+    fixedView?: OrthoView,
     width?: number,
     height?: number,
 } = $props();
 
 
+const meshStrips = $derived(scene.meshStrips(canvasState.orbit));
+const input = $derived.by(() => {
+    const {canvas} = canvasState;
+    if (!canvas) {
+        return null;
+    }
+
+    return new SilhouetteInput(canvas, canvasState, scene.polyblobs);
+});
+
+
 $effect(() => {
-    if (canvasState.camera === null) return;
+    if (fixedView) {
+        canvasState.currentOrthoView = fixedView;
+    }
 
     canvasState.camera.ortho = canvasState.ortho;
 
@@ -24,7 +48,38 @@ $effect(() => {
         canvasState.orbit.long = canvasState.currentOrthoView.long;
     }
 
-    canvasState.input?.cancel();
+    input?.cancel();
+});
+
+
+$effect(() => {
+    const {canvas} = canvasState;
+    const editor = input;
+    const renderer = runner;
+
+    if (canvas === null || renderer === null || editor === null) {
+        return;
+    }
+
+    const viewport = renderer.viewport(canvas);
+    if (!viewport) {
+        return;
+    }
+
+    editor.listenForStrokes(getAbortSignal());
+
+    $effect(() => {
+        editor.cancelStaleEdit();
+        viewport.controlPoints.select(editor.selected);
+        viewport.controlPoints.highlight(editor.target);
+
+        renderer.draw(viewport, canvasState.camera, scene.bsplineStrips, meshStrips, editor.sketchPreviewStrip);
+    });
+
+    return () => {
+        editor.cancel();
+        viewport.destroy();
+    };
 });
 
 </script>
@@ -40,7 +95,7 @@ $effect(() => {
         if (button !== 1) return;
 
 
-        if (pointerEvent.shiftKey) {
+        if (pointerEvent.shiftKey || fixedView) {
             canvasState.orbit.pan(movement);
         } else {
             canvasState.currentOrthoView = null;
@@ -61,12 +116,12 @@ $effect(() => {
             bind:this={canvasState.canvas}
 
             onpointerdown={event => {
-                if (event.button === 1 && !canvasState.input?.active) {
+                if (event.button === 1 && !input?.active) {
                     onpointerdown(event);
                 }
             }}
             onwheel={event => {
-                canvasState.input?.cancel();
+                input?.cancel();
                 if (event.shiftKey && !canvasState.ortho) {
                     const radiusChangeFac = 2 ** (event.deltaY * -0.001);
 

@@ -5,14 +5,13 @@ import { GpuBsplineRenderManager } from "./bspline/GpuBsplineRenderManager.svelt
 import { GpuMeshRenderManager } from "./mesh/GpuMeshRenderManager.svelte";
 import type { MeshStrip } from "./polyblob/createMeshFromViews";
 import matcapSrc from "#lib/assets/matcap-test.png";
-import { GpuControlPointsRenderManager } from "#lib/vector-brush/GpuControlPointsRenderManager.ts";
+import { GpuViewport, depthFormat } from "./viewport/GpuViewport";
+
 
 export class GpuRunner {
     private constructor(
-        readonly controlPoints: GpuControlPointsRenderManager,
         private readonly device: GPUDevice,
-        private readonly context: GPUCanvasContext,
-        private readonly depthTexture: GPUTexture,
+        private readonly format: GPUTextureFormat,
         private readonly uniformsManager: GpuUniformsManager,
         private readonly axesRenderManager: GpuAxesRenderManager,
         private readonly bsplineRenderManager: GpuBsplineRenderManager,
@@ -21,40 +20,29 @@ export class GpuRunner {
     ) {}
 
 
-    static async create({
-        canvas,
-        signal,
-    }: {
-        canvas: HTMLCanvasElement,
-        signal: AbortSignal,
-    }) {
+    viewport(canvas: HTMLCanvasElement) {
+        const context = canvas.getContext("webgpu");
+        if (!context) {
+            return null;
+        }
+
+        return new GpuViewport(context, this.device, this.format, canvas);
+    }
+
+    static async create(signal: AbortSignal) {
         const gpu = navigator.gpu;
         if (gpu === undefined) return null;
 
         const adapter = await gpu.requestAdapter();
         if (adapter === null || signal.aborted) return null;
 
-        const context = canvas.getContext("webgpu");
-        if (context === null) return null;
-
         const device = await adapter.requestDevice();
+        if (signal.aborted) {
+            device.destroy();
+            return null;
+        }
+
         const format = gpu.getPreferredCanvasFormat();
-
-        context.configure({
-            device,
-            format,
-            alphaMode: "premultiplied",
-            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
-        });
-
-        const depthFormat = "depth32float";
-        const depthTexture = device.createTexture({
-            label: "depth texture",
-            size: [canvas.width, canvas.height],
-            format: depthFormat,
-            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-        });
-
         let matcapTexture = device.createTexture({
             label: "matcap texture",
             size: [1, 1],
@@ -65,6 +53,11 @@ export class GpuRunner {
             .then(async response => {
                 const blob = await response.blob();
                 const bitmap = await createImageBitmap(blob);
+
+                if (signal.aborted) {
+                    bitmap.close();
+                    return;
+                }
 
                 matcapTexture.destroy();
                 matcapTexture = device.createTexture({
@@ -80,6 +73,7 @@ export class GpuRunner {
                     [512, 512],
                 );
 
+                bitmap.close();
                 meshRenderManager.updateMatcap({
                     matcapTextureView: matcapTexture.createView(),
                 })
@@ -130,10 +124,8 @@ export class GpuRunner {
 
 
         return new GpuRunner(
-            new GpuControlPointsRenderManager(device, format, canvas.width, canvas.height),
             device,
-            context,
-            depthTexture,
+            format,
             uniformsManager,
             axesRenderManager,
             bsplineRenderManager,
@@ -142,18 +134,14 @@ export class GpuRunner {
         );
     }
 
-    draw({
-        camera,
-        bsplineStrips,
-        meshStrips,
-        sketchPreviewStrip,
-    }: {
+    draw(
+        viewport: GpuViewport,
         camera: Camera,
         bsplineStrips: Float32Array[],
         meshStrips: MeshStrip[],
         sketchPreviewStrip: Float32Array | null,
-    }) {
-        const depthTextureView = this.depthTexture.createView({
+    ) {
+        const depthTextureView = viewport.depthTexture.createView({
             label: "depth view",
         });
 
@@ -162,7 +150,7 @@ export class GpuRunner {
             label: "command encoder",
         });
 
-        const output = this.context.getCurrentTexture();
+        const output = viewport.context.getCurrentTexture();
         const view = output.createView({
             label: "view",
         })
@@ -216,21 +204,19 @@ export class GpuRunner {
 
         renderPassEncoder.end();
 
-        this.controlPoints.draw(commandEncoder, output);
+        viewport.controlPoints.draw(commandEncoder, output);
 
         this.device.queue.submit([commandEncoder.finish()]);
     }
 
 
     destroy() {
-        this.controlPoints.destroy();
         this.uniformsManager.destroy();
         this.axesRenderManager.destroy();
         this.bsplineRenderManager.destroy();
         this.meshRenderManager.destroy();
         this.sketchPreviewRenderManager.destroy();
 
-        this.context.unconfigure();
         this.device.destroy();
     }
 }
