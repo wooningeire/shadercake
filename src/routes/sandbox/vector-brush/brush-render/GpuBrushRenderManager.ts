@@ -1,5 +1,5 @@
 import { GpuControlPointsRenderManager } from "./GpuControlPointsRenderManager";
-import type { BrushDab } from "../BrushStroke";
+import type { BrushDab } from "../StrokeDraw";
 import compositeBrushModuleSrc from "./composite_brush.wgsl?raw";
 import renderBrushModuleSrc from "./render_brush.wgsl?raw";
 

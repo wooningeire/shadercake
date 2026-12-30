@@ -1,6 +1,6 @@
-import type { BrushDrawing } from "./BrushDrawing.svelte";
-import { BrushStroke, brushPointFromEvent, type BrushPoint } from "./BrushStroke";
-import type { BrushstrokeEntry } from "./BrushstrokeEntry";
+import type { DrawingState } from "./DrawingState.svelte";
+import { StrokeDraw, brushPointFromEvent, type BrushPoint } from "./StrokeDraw";
+import type { StrokeEntry } from "./StrokeEntry";
 import { StrokeEdit } from "./StrokeEdit";
 import type { GpuBrushRenderManager } from "./brush-render/GpuBrushRenderManager";
 import type { GpuControlPointsRenderManager } from "./brush-render/GpuControlPointsRenderManager";
@@ -8,15 +8,15 @@ import type { GpuControlPointsRenderManager } from "./brush-render/GpuControlPoi
 
 export class BrushInput {
     private pointerId: number | null = null;
-    private activeAction: BrushStroke | StrokeEdit | null = null;
-    private preview: BrushstrokeEntry | null = null;
+    private activeAction: StrokeDraw | StrokeEdit | null = null;
+    private preview: StrokeEntry | null = null;
 
     constructor(
         private readonly canvas: HTMLCanvasElement,
         private readonly context: GPUCanvasContext,
         private readonly controls: GpuControlPointsRenderManager,
         private readonly brush: GpuBrushRenderManager,
-        private readonly drawing: BrushDrawing,
+        private readonly drawing: DrawingState,
     ) {}
 
 
@@ -24,7 +24,7 @@ export class BrushInput {
         this.controls.select(this.drawing.selected);
         this.brush.draw({
             output: this.context.getCurrentTexture(),
-            resetStroke: this.preview === null && !(this.activeAction instanceof BrushStroke),
+            resetStroke: this.preview === null && !(this.activeAction instanceof StrokeDraw),
         });
     }
 
@@ -62,12 +62,12 @@ export class BrushInput {
         this.canvas.setPointerCapture(event.pointerId);
 
         if (this.activeAction === null) {
-            this.beginStroke(new BrushStroke(point, this.drawing.brushWidthBase));
+            this.beginStroke(new StrokeDraw(point, this.drawing.brushWidthBase));
         }
     };
 
 
-    private beginStroke(stroke: BrushStroke) {
+    private beginStroke(stroke: StrokeDraw) {
         if (this.preview !== null) {
             this.brush.draw({
                 output: this.context.getCurrentTexture(),
@@ -103,7 +103,7 @@ export class BrushInput {
     }
 
 
-    private drawBackground(excluded: BrushstrokeEntry) {
+    private drawBackground(excluded: StrokeEntry) {
         this.controls.select(null);
         this.brush.clearCommitted();
 
@@ -213,7 +213,7 @@ export class BrushInput {
     }
 
 
-    private finishStroke(active: BrushStroke, event: PointerEvent) {
+    private finishStroke(active: StrokeDraw, event: PointerEvent) {
         const points: BrushPoint[] = [];
         if (event.type === "pointerup") {
             points.push(brushPointFromEvent(event, this.canvas));

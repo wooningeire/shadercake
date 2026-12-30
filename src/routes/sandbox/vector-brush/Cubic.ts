@@ -1,4 +1,4 @@
-import { BrushPoint, interpolate } from "./BrushStroke";
+import { BrushPoint, interpolate } from "./StrokeDraw";
 
 
 /**

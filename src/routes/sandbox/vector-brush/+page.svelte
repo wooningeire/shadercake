@@ -1,13 +1,13 @@
 <script lang="ts">
-import { BrushDrawing } from "./BrushDrawing.svelte";
+import { DrawingState } from "./DrawingState.svelte";
 import { GpuRunner } from "./GpuRunner.svelte";
-import BrushstrokeEntryList from "./BrushstrokeEntryList.svelte";
+import BrushstrokeEntryList from "./StrokeEntryList.svelte";
 
 
-const drawing = new BrushDrawing();
+const drawingState = new DrawingState();
 let canvas = $state<HTMLCanvasElement | null>(null);
 
-GpuRunner.mount(drawing, () => {
+GpuRunner.mount(drawingState, () => {
     return canvas;
 });
 
@@ -24,12 +24,12 @@ const renderVectorMarkup = () => {
         <label>
             <input
                 type="range"
-                bind:value={drawing.brushWidthBase}
+                bind:value={drawingState.brushWidthBase}
                 min={0}
                 max={50}
             />
 
-            {drawing.brushWidthBase.toFixed(2)}
+            {drawingState.brushWidthBase.toFixed(2)}
         </label>
 
         <h3>stroke postprocessing</h3>
@@ -37,7 +37,7 @@ const renderVectorMarkup = () => {
         <label>
             <input
                 type="radio"
-                bind:group={drawing.postprocessing}
+                bind:group={drawingState.postprocessing}
                 value="none"
             />
 
@@ -47,7 +47,7 @@ const renderVectorMarkup = () => {
         <label>
             <input
                 type="radio"
-                bind:group={drawing.postprocessing}
+                bind:group={drawingState.postprocessing}
                 value="bspline"
             />
 
@@ -57,14 +57,14 @@ const renderVectorMarkup = () => {
         <h3>outliner</h3>
 
         <BrushstrokeEntryList
-            brushstrokeEntries={drawing.entries}
-            bind:selected={drawing.selected}
+            brushstrokeEntries={drawingState.entries}
+            bind:selected={drawingState.selected}
         />
 
         <h3>text editor</h3>
 
         <textarea
-            bind:value={drawing.vectorMarkup}
+            bind:value={drawingState.vectorMarkup}
         ></textarea>
 
         <button onclick={renderVectorMarkup}>render</button>

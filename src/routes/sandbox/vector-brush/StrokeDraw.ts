@@ -61,7 +61,7 @@ class BrushDabsList {
 }
 
 
-export class BrushStroke {
+export class StrokeDraw {
     readonly data: BrushStrokeData;
 
     private previousPoint: BrushPoint;

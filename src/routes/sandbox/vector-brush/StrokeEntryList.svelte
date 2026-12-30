@@ -1,12 +1,12 @@
 <script lang="ts">
-import type { BrushstrokeEntry } from "./BrushstrokeEntry";
+import type { StrokeEntry } from "./StrokeEntry";
 
 let {
     brushstrokeEntries,
     selected = $bindable(),
 }: {
-    brushstrokeEntries: BrushstrokeEntry[],
-    selected: BrushstrokeEntry | null,
+    brushstrokeEntries: StrokeEntry[],
+    selected: StrokeEntry | null,
 } = $props();
 </script>
 

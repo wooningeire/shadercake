@@ -1,5 +1,5 @@
 import { onMount } from "svelte";
-import type { BrushDrawing } from "./BrushDrawing.svelte";
+import type { DrawingState } from "./DrawingState.svelte";
 import tipSrc from "./abominable_snowman.png";
 import grainSrc from "./tex9.png";
 import { BrushInput } from "./BrushInput";
@@ -17,13 +17,13 @@ export class GpuRunner {
         private readonly context: GPUCanvasContext,
         private readonly controls: GpuControlPointsRenderManager,
         private readonly brush: GpuBrushRenderManager,
-        drawing: BrushDrawing,
+        drawing: DrawingState,
     ) {
         this.input = new BrushInput(canvas, context, controls, brush, drawing);
     }
 
 
-    static mount(drawing: BrushDrawing, getCanvas: () => HTMLCanvasElement | null) {
+    static mount(drawing: DrawingState, getCanvas: () => HTMLCanvasElement | null) {
         let runner = $state.raw<GpuRunner | null>(null);
 
         $effect(() => {
@@ -50,7 +50,7 @@ export class GpuRunner {
     }
 
 
-    private static async create(canvas: HTMLCanvasElement, drawing: BrushDrawing, signal: AbortSignal) {
+    private static async create(canvas: HTMLCanvasElement, drawing: DrawingState, signal: AbortSignal) {
         const adapter = await navigator.gpu?.requestAdapter();
         const context = canvas.getContext("webgpu");
 
@@ -82,7 +82,7 @@ export class GpuRunner {
 
     private static configure(
         canvas: HTMLCanvasElement,
-        drawing: BrushDrawing,
+        drawing: DrawingState,
         device: GPUDevice,
         context: GPUCanvasContext,
         brushTexture: GPUTexture,

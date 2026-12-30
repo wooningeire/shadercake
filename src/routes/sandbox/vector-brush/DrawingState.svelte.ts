@@ -1,15 +1,15 @@
 import { BrushBspline } from "./BrushBspline";
-import type { BrushPoint, BrushStrokeData } from "./BrushStroke";
-import { BrushstrokeEntry, type StrokePostprocessing } from "./BrushstrokeEntry";
+import type { BrushPoint, BrushStrokeData } from "./StrokeDraw";
+import { StrokeEntry, type StrokePostprocessing } from "./StrokeEntry";
 import { StrokeHitTester } from "./StrokeHitTester";
 
 
-export class BrushDrawing {
+export class DrawingState {
     brushWidthBase = $state(16);
     postprocessing = $state<StrokePostprocessing>("bspline");
 
-    readonly entries = $state<BrushstrokeEntry[]>([]);
-    selected = $state<BrushstrokeEntry | null>(null);
+    readonly entries = $state<StrokeEntry[]>([]);
+    selected = $state<StrokeEntry | null>(null);
     vectorMarkup = $state("[]");
 
 
@@ -18,11 +18,11 @@ export class BrushDrawing {
 
         switch (this.postprocessing) {
             case "none":
-                this.entries.push(new BrushstrokeEntry("none", data));
+                this.entries.push(new StrokeEntry("none", data));
                 break;
 
             case "bspline":
-                spline = new BrushstrokeEntry("bspline", new BrushBspline(data));
+                spline = new StrokeEntry("bspline", new BrushBspline(data));
                 this.entries.push(spline);
                 break;
         }

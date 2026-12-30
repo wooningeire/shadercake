@@ -1,19 +1,19 @@
 import { expect, test } from "vitest";
 import { BrushBspline } from "./BrushBspline";
-import { BrushPoint, BrushStroke } from "./BrushStroke";
-import { BrushstrokeEntry } from "./BrushstrokeEntry";
+import { BrushPoint, StrokeDraw } from "./StrokeDraw";
+import { StrokeEntry } from "./StrokeEntry";
 import { StrokeEdit } from "./StrokeEdit";
 
 
 const createStroke = () => {
-    const stroke = new BrushStroke(new BrushPoint(0, 0, 0.2), 12);
+    const stroke = new StrokeDraw(new BrushPoint(0, 0, 0.2), 12);
     stroke.extend([new BrushPoint(120, 0, 0.8)]);
 
     return stroke.data;
 };
 
 const createBspline = () => {
-    return new BrushstrokeEntry("bspline", new BrushBspline(createStroke()));
+    return new StrokeEntry("bspline", new BrushBspline(createStroke()));
 };
 
 
@@ -96,7 +96,7 @@ test("dragging a handle changes the dabs independently of the endpoints", () => 
 
 
 test("raw strokes support moving and inserting samples without needing to refit", () => {
-    const entry = new BrushstrokeEntry("none", createStroke());
+    const entry = new StrokeEntry("none", createStroke());
     const edit = new StrokeEdit(entry, new BrushPoint(60, 2));
 
     expect(edit.begin({
@@ -114,8 +114,8 @@ test("raw strokes support moving and inserting samples without needing to refit"
 
 
 test("a stroke with one point can move without splitting or moving its shared point twice", () => {
-    const stroke = new BrushStroke(new BrushPoint(20, 20, 0.36), 8);
-    const entry = new BrushstrokeEntry("bspline", new BrushBspline(stroke.data));
+    const stroke = new StrokeDraw(new BrushPoint(20, 20, 0.36), 8);
+    const entry = new StrokeEntry("bspline", new BrushBspline(stroke.data));
 
     const miss = new StrokeEdit(entry, new BrushPoint(50, 50));
     expect(miss.begin({

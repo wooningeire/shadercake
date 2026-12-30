@@ -1,5 +1,5 @@
 import { BrushBspline } from "./BrushBspline";
-import { BrushStroke, type BrushStrokeData } from "./BrushStroke";
+import { StrokeDraw, type BrushStrokeData } from "./StrokeDraw";
 
 export type StrokePostprocessing = "none" | "bspline";
 export type BrushstrokeData<T extends StrokePostprocessing = StrokePostprocessing> =
@@ -8,7 +8,7 @@ export type BrushstrokeData<T extends StrokePostprocessing = StrokePostprocessin
     never;
 
 
-export class BrushstrokeEntry<T extends StrokePostprocessing = StrokePostprocessing> {
+export class StrokeEntry<T extends StrokePostprocessing = StrokePostprocessing> {
     constructor(
         readonly format: T,
         readonly data: BrushstrokeData<T>,
@@ -19,12 +19,12 @@ export class BrushstrokeEntry<T extends StrokePostprocessing = StrokePostprocess
         const data = this.data;
 
         if (data instanceof BrushBspline) {
-            const stroke = new BrushStroke(data.curves[0].start, data.brushWidth);
+            const stroke = new StrokeDraw(data.curves[0].start, data.brushWidth);
             return stroke.replay(data.samples());
         }
 
         const points = data.points.values();
-        const stroke = new BrushStroke(points.next().value!, data.brushWidth);
+        const stroke = new StrokeDraw(points.next().value!, data.brushWidth);
 
         return stroke.replay(points);
     }

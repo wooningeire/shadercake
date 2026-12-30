@@ -1,6 +1,6 @@
 import { BrushBspline } from "./BrushBspline";
-import { BrushPoint, BrushStrokeData, interpolate } from "./BrushStroke";
-import type { BrushstrokeEntry } from "./BrushstrokeEntry";
+import { BrushPoint, BrushStrokeData, interpolate } from "./StrokeDraw";
+import type { StrokeEntry } from "./StrokeEntry";
 import type { Cubic } from "./Cubic";
 import { StrokeHitTester } from "./StrokeHitTester";
 
@@ -21,7 +21,7 @@ class ControlPointHitTester {
     }
 
 
-    find(entry: BrushstrokeEntry) {
+    find(entry: StrokeEntry) {
         if (entry.data instanceof BrushBspline) {
             for (const curve of entry.data.curves) {
                 this.test(curve.start);
@@ -50,7 +50,7 @@ export class StrokeEdit {
     private last: BrushPoint;
 
     constructor(
-        readonly entry: BrushstrokeEntry,
+        readonly entry: StrokeEntry,
         private readonly start: BrushPoint,
     ) {
         this.last = start;

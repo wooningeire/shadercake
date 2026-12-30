@@ -1,5 +1,5 @@
 import { clamp } from "#lib/math.ts";
-import { BrushPoint, type BrushStrokeData } from "./BrushStroke";
+import { BrushPoint, type BrushStrokeData } from "./StrokeDraw";
 import { Cubic } from "./Cubic";
 
 const positionTolerance = 2.5;

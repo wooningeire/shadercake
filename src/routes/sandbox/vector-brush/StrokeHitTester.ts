@@ -1,7 +1,7 @@
 import { clamp } from "#lib/math.ts";
 import { BrushBspline } from "./BrushBspline";
-import { BrushStrokeData, type BrushPoint } from "./BrushStroke";
-import type { BrushstrokeEntry } from "./BrushstrokeEntry";
+import { BrushStrokeData, type BrushPoint } from "./StrokeDraw";
+import type { StrokeEntry } from "./StrokeEntry";
 import type { Cubic } from "./Cubic";
 
 
@@ -12,7 +12,7 @@ export class StrokeHitTester {
 
     constructor(private readonly pointer: BrushPoint) {}
 
-    test(entry: BrushstrokeEntry) {
+    test(entry: StrokeEntry) {
         const radius = Math.max(6, entry.data.brushWidth / 2);
         this.distance = radius;
         this.index = -1;

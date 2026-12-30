@@ -1,6 +1,6 @@
 import { BrushBspline } from "../BrushBspline";
-import { BrushStrokeData } from "../BrushStroke";
-import type { BrushstrokeEntry } from "../BrushstrokeEntry";
+import { BrushStrokeData } from "../StrokeDraw";
+import type { StrokeEntry } from "../StrokeEntry";
 import shaderSrc from "./control_points.wgsl?raw";
 
 const stride = 4 * Float32Array.BYTES_PER_ELEMENT;
@@ -53,7 +53,7 @@ export class GpuControlPointsRenderManager {
     }
 
 
-    select(entry: BrushstrokeEntry | null) {
+    select(entry: StrokeEntry | null) {
         this.destroy();
         if (entry === null) return;
 
