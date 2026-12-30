@@ -1,4 +1,3 @@
-import type { Vec3 } from "wgpu-matrix";
 import type { Camera } from "../camera/Camera.svelte";
 import { BrushPoint } from "#lib/vector-brush/StrokeDraw.ts";
 import { Cubic } from "#lib/vector-brush/Cubic.ts";
@@ -63,15 +62,6 @@ export class SketchProjection {
             camera.screenDims.width() / 2 + camera.viewMat[12] * scale,
             camera.screenDims.height() / 2 - camera.viewMat[13] * scale,
         );
-    }
-
-    sample(point: BrushPoint): Vec3 {
-        // TODO replace with a matrix product
-        return new Float32Array([
-            (point.x - this.originX) / this.scale,
-            (this.originY - point.y) / this.scale,
-            0,
-        ]);
     }
 
     inverse() {

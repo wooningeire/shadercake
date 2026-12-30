@@ -1,6 +1,7 @@
 <script lang="ts">
     import { store } from "../Store.svelte";
-import { Bspline, type OrthoView, type Polyblob } from "./Polyblob.svelte";
+import { createDefaultSpline } from "./createDefaultSpline";
+import type { OrthoView, Polyblob } from "./Polyblob.svelte";
 
 let {
     polyblob,
@@ -11,28 +12,7 @@ let {
 } = $props();
 
 const createView = () => {
-    const outline: [number, number][] = [
-        // top
-        [0.5, 0.75], [0.4, 0.8], [-0.4, 0.8],
-        // top left
-        [-0.5, 0.75], [-0.6, 0.7], [-0.7, 0.6],
-        // left
-        [-0.75, 0.5], [-0.8, 0.4], [-0.8, -0.4],
-        // bottom left
-        [-0.75, -0.5], [-0.7, -0.6], [-0.6, -0.7],
-        // bottom
-        [-0.5, -0.75], [-0.4, -0.8], [0.4, -0.8],
-        // bottom right
-        [0.5, -0.75], [0.6, -0.7], [0.7, -0.6],
-        // right
-        [0.75, -0.5], [0.8, -0.4], [0.8, 0.4],
-        // top right
-        [0.75, 0.5], [0.7, 0.6], [0.6, 0.7],
-    ];
-
-    polyblob.views.set(orthoView, new Bspline(
-        outline.map(([horizontal, vertical]) => new Float32Array([horizontal, vertical, 0])),
-    ));
+    polyblob.views.set(orthoView, createDefaultSpline());
 };
 
 const deleteView = () => {

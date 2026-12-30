@@ -2,7 +2,8 @@
 import { onDestroy, onMount } from "svelte";
 import { GpuRunner } from "./GpuRunner.svelte";
 import { Scene } from "./Scene.svelte";
-import { Bspline, orthoViews, Polyblob, type OrthoView } from "./polyblob/Polyblob.svelte";
+import { createDefaultSpline } from "./polyblob/createDefaultSpline";
+import { orthoViews, Polyblob, type OrthoView } from "./polyblob/Polyblob.svelte";
 import PolyblobListItem from "./polyblob/PolyblobListItem.svelte";
 import { store } from "./Store.svelte";
 import OrbitCanvas from "./viewport/OrbitCanvas.svelte";
@@ -47,31 +48,6 @@ const addPolyblob = () => {
 
     store.selectedPolyblob = polyblob;
     return polyblob;
-};
-
-const createDefaultSpline = () => {
-    const outline: [number, number][] = [
-        // top
-        [0.5, 0.75], [0.4, 0.8], [-0.4, 0.8],
-        // top left
-        [-0.5, 0.75], [-0.6, 0.7], [-0.7, 0.6],
-        // left
-        [-0.75, 0.5], [-0.8, 0.4], [-0.8, -0.4],
-        // bottom left
-        [-0.75, -0.5], [-0.7, -0.6], [-0.6, -0.7],
-        // bottom
-        [-0.5, -0.75], [-0.4, -0.8], [0.4, -0.8],
-        // bottom right
-        [0.5, -0.75], [0.6, -0.7], [0.7, -0.6],
-        // right
-        [0.75, -0.5], [0.8, -0.4], [0.8, 0.4],
-        // top right
-        [0.75, 0.5], [0.7, 0.6], [0.6, 0.7],
-    ];
-
-    return new Bspline(
-        outline.map(([horizontal, vertical]) => new Float32Array([horizontal, vertical, 0])),
-    );
 };
 
 const addView = () => {

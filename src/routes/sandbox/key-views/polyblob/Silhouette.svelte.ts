@@ -10,7 +10,7 @@ const samplesPerCurve = 32;
 export class Silhouette {
     curves = $state.raw<Cubic[]>()!;
 
-    private constructor(curves: Cubic[]) {
+    constructor(curves: Cubic[]) {
         this.curves = curves;
     }
 

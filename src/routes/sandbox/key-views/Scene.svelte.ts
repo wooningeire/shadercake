@@ -2,7 +2,7 @@ import { vec3 } from "wgpu-matrix";
 import { SvelteMap } from "svelte/reactivity";
 import type { CameraOrbit } from "./camera/CameraOrbit.svelte";
 import { orthoViews, type Polyblob } from "./polyblob/Polyblob.svelte";
-import { createBsplineTriangleStrip } from "./polyblob/sampleClosedBspline";
+import { createBsplineTriangleStrip } from "./polyblob/createBsplineTriangleStrip";
 import {
     createBasisMeshesFromReferenceViews,
     findLoftSections,

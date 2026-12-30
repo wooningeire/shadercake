@@ -6,7 +6,7 @@ import { SKETCH_VIEWS } from "../polyblob/meshesByAxis";
 import type { OrthoView, Polyblob } from "../polyblob/Polyblob.svelte";
 import { Silhouette } from "../polyblob/Silhouette.svelte";
 import { createSketchPreviewStrip } from "./sketchOutline";
-import { isProjectedOutline, ProjectedBspline, ProjectedSilhouette } from "./ProjectedOutline";
+import { ProjectedSilhouette } from "./ProjectedSilhouette";
 import type { OrbitCanvasState } from "./OrbitCanvasState.svelte";
 
 
@@ -43,8 +43,8 @@ export class SilhouetteInput extends StrokeInput<Outline> {
 
     cancelStaleEdit() {
         const selected = this.selected;
-        const entry = this.edit?.entry ?? null;
-        if (!isProjectedOutline(entry)) {
+        const entry = this.edit?.entry;
+        if (!(entry instanceof ProjectedSilhouette)) {
             return;
         }
 
@@ -64,11 +64,7 @@ export class SilhouetteInput extends StrokeInput<Outline> {
             return null;
         }
 
-        if (outline instanceof Silhouette) {
-            return new ProjectedSilhouette(owner, outline, this.state.projection);
-        }
-
-        return new ProjectedBspline(owner, outline, this.state.projection);
+        return new ProjectedSilhouette(owner, outline, this.state.projection);
     }
 
     private readonly selection = $derived(this.outline(store.selectedPolyblob));
@@ -91,7 +87,7 @@ export class SilhouetteInput extends StrokeInput<Outline> {
 
     protected selectEntry(entry: StrokeEntry | null) {
         const view = this.state.currentOrthoView;
-        if (isProjectedOutline(entry)) {
+        if (entry instanceof ProjectedSilhouette) {
             store.selectedPolyblob = entry.owner;
         } else if (view && SKETCH_VIEWS.includes(view)) {
             store.selectedPolyblob = null;
@@ -132,7 +128,7 @@ export class SilhouetteInput extends StrokeInput<Outline> {
     }
 
     protected drawEdit(entry: StrokeEntry) {
-        if (isProjectedOutline(entry)) {
+        if (entry instanceof ProjectedSilhouette) {
             entry.update();
         }
     }

@@ -2,8 +2,9 @@ import { assert, expect, test } from "vitest";
 import { BrushPoint, BrushStrokeData } from "#lib/vector-brush/StrokeDraw.ts";
 import { StrokeHitTester } from "#lib/vector-brush/StrokeHitTester.ts";
 import { StrokeEdit } from "#lib/vector-brush/StrokeEdit.ts";
-import { ProjectedBspline, ProjectedSilhouette } from "../viewport/ProjectedOutline";
-import { Bspline, Polyblob } from "./Polyblob.svelte";
+import { ProjectedSilhouette } from "../viewport/ProjectedSilhouette";
+import { createDefaultSpline } from "./createDefaultSpline";
+import { Polyblob } from "./Polyblob.svelte";
 import { SketchProjection } from "../viewport/sketchOutline";
 import { Silhouette } from "./Silhouette.svelte";
 
@@ -30,7 +31,7 @@ const createSilhouette = () => {
 };
 
 
-const beginEdit = (silhouette: ProjectedSilhouette | ProjectedBspline, pointer: BrushPoint, insert: boolean) => {
+const beginEdit = (silhouette: ProjectedSilhouette, pointer: BrushPoint, insert: boolean) => {
     const hit = new StrokeHitTester(pointer).hit(silhouette, insert);
     assert.isNotNull(hit);
 
@@ -110,32 +111,30 @@ test("dragging between controls translates the full outline in view space", () =
 });
 
 
-test("editing a default spline in a preview updates the main view without moving its camera", () => {
+test("editing a default handle in a preview updates the main view without moving its knot", () => {
     const owner = new Polyblob({
         id: "a",
         label: "a",
     });
 
-    const outline = new Bspline([
-        new Float32Array([0, 0, 0]),
-        new Float32Array([1, 0, 0]),
-        new Float32Array([1, 1, 0]),
-        new Float32Array([0, 1, 0]),
-    ]);
+    const outline = createDefaultSpline();
+    const preview = new ProjectedSilhouette(owner, outline, new SketchProjection(40, 50, 50));
+    const handle = preview.data.curves[1].startTan;
 
-    const preview = new ProjectedBspline(owner, outline, new SketchProjection(40, 50, 50));
-    const edit = beginEdit(preview, new BrushPoint(50, 50), false);
+    const edit = beginEdit(preview, new BrushPoint(handle.x, handle.y), false);
     edit.move(new BrushPoint(60, 30));
 
     preview.update();
-    const main = new ProjectedBspline(owner, outline, new SketchProjection(100, 300, 300));
+    const main = new ProjectedSilhouette(owner, outline, new SketchProjection(100, 300, 300));
+    const curve = main.data.curves[1];
 
-    expect(main.data.points[0]).toEqual(new BrushPoint(325, 250));
-    expect(main.data.points.at(-1)).toBe(main.data.points[0]);
-    expect(outline.points).toHaveLength(4);
+    expect(curve.startTan).toEqual(new BrushPoint(325, 250));
+    expect(curve.start.x).toBeCloseTo(300 + 100 * 1.7 / 6);
+    expect(curve.start.y).toBeCloseTo(300 - 100 * 4.75 / 6);
 
     edit.cancel();
     preview.update();
 
-    expect(outline.points[0]).toEqual(new Float32Array(3));
+    expect(outline.curves[1].startTan.x).toBeCloseTo(0.4 / 3);
+    expect(outline.curves[1].startTan.y).toBeCloseTo(0.8);
 });
