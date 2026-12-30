@@ -46,12 +46,11 @@ export const sampleClosedBspline = (points: readonly Vec3[]) => {
 };
 
 
-export const createBsplineTriangleStrip = (points: readonly Vec3[], orthoView: OrthoView) => {
-    if (points.length < 4) {
+export const createBsplineTriangleStrip = (samples: readonly Vec3[], orthoView: OrthoView) => {
+    if (samples.length < 4) {
         return new Float32Array(0);
     }
 
-    const samples = sampleClosedBspline(points);
     const orientation = orbitOrientation(orthoView.lat, orthoView.long);
 
     const verts = new Float32Array((samples.length + 1) * N_COMPONENTS_PER_VERT_PAIR);

@@ -1,14 +1,16 @@
 import type { Vec3 } from "wgpu-matrix";
 import { PI } from "#lib/math.ts";
 import { SvelteMap } from "svelte/reactivity";
+import { sampleClosedBspline } from "./sampleClosedBspline";
+import type { Silhouette } from "./Silhouette.svelte";
 
 
 export class Bspline {
     // Control points are in view space: screen right, screen up, and camera depth.
-    readonly points: Vec3[] = $state([]);
+    readonly samples: Vec3[];
 
     constructor(points: Vec3[]) {
-        this.points = points;
+        this.samples = sampleClosedBspline(points);
     }
 }
 
@@ -54,7 +56,7 @@ export type OrthoView = typeof orthoViews[keyof typeof orthoViews];
 
 export class Polyblob {
     readonly id: string;
-    readonly views = new SvelteMap<OrthoView, Bspline>();
+    readonly views = new SvelteMap<OrthoView, Bspline | Silhouette>();
 
     label: string = $state()!;
 

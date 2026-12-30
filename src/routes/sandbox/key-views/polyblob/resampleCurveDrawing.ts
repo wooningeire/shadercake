@@ -3,11 +3,9 @@ import { orbitOrientation } from "../camera/CameraOrbit.svelte";
 import { REV } from "#lib/math.ts";
 import type { OrthoView } from "./Polyblob.svelte";
 import { widthAtZ } from "./createMeshFromViews";
-import { sampleClosedBspline } from "./sampleClosedBspline";
 
 export const N_RING_SAMPLES = 128;
 
-export type SketchControlPoints = Vec3[] | null;
 export type SampledSketch = {
     right: Vec3,
     up: Vec3,
@@ -19,12 +17,12 @@ export type SampledSketch = {
 
 
 export const sampleSketch = (
-    controlPoints: SketchControlPoints,
+    samples: Vec3[] | null,
     view: OrthoView,
 ): SampledSketch | undefined => {
-    if (!controlPoints || controlPoints.length < 4) return;
-
-    const samples = sampleClosedBspline(controlPoints);
+    if (!samples || samples.length < 4) {
+        return;
+    }
 
     let minU = Infinity;
     let minV = Infinity;

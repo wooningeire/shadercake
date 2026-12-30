@@ -2,12 +2,13 @@
     import OrbitCanvas from "../viewport/OrbitCanvas.svelte";
     import { OrbitCanvasState } from "../viewport/OrbitCanvasState.svelte";
 import type { Bspline, OrthoView } from "./Polyblob.svelte";
+import type { Silhouette } from "./Silhouette.svelte";
 
 let {
     bspline,
     view,
 }: {
-    bspline: Bspline,
+    bspline: Bspline | Silhouette,
     view: OrthoView,
 } = $props();
 

@@ -1,5 +1,4 @@
 import { vec3, type Vec3 } from "wgpu-matrix";
-import { sampleClosedBspline } from "./sampleClosedBspline";
 import { lerp, REV } from "#lib/math.ts";
 
 const N_MESH_HEIGHT_SEGMENTS = 32;
@@ -21,14 +20,12 @@ export type ReferenceViewCurve = {
 
 
 export const findLoftSections = (
-    negXPoints: readonly Vec3[],
-    negYPoints: readonly Vec3[],
+    sideSamples: readonly Vec3[],
+    frontSamples: readonly Vec3[],
 ): ReferenceViewCurve[] => {
-    if (negXPoints.length < 4 || negYPoints.length < 4) return [];
-
-
-    const sideSamples = sampleClosedBspline(negXPoints);
-    const frontSamples = sampleClosedBspline(negYPoints);
+    if (sideSamples.length < 4 || frontSamples.length < 4) {
+        return [];
+    }
 
     const sideBounds = findZBounds(sideSamples);
     const frontBounds = findZBounds(frontSamples);

@@ -5,50 +5,21 @@ import { GpuBsplineRenderManager } from "./bspline/GpuBsplineRenderManager.svelt
 import { GpuMeshRenderManager } from "./mesh/GpuMeshRenderManager.svelte";
 import type { MeshStrip } from "./polyblob/createMeshFromViews";
 import matcapSrc from "#lib/assets/matcap-test.png";
+import { GpuControlPointsRenderManager } from "../vector-brush/brush-render/GpuControlPointsRenderManager";
+import type { StrokeEntry } from "../vector-brush/StrokeEntry";
 
 export class GpuRunner {
-    private readonly canvas: HTMLCanvasElement;
-    private readonly device: GPUDevice;
-    private readonly context: GPUCanvasContext;
-    private readonly depthTexture: GPUTexture;
-
-    private readonly uniformsManager: GpuUniformsManager;
-    private readonly axesRenderManager: GpuAxesRenderManager;
-    private readonly bsplineRenderManager: GpuBsplineRenderManager;
-    private readonly meshRenderManager: GpuMeshRenderManager;
-    private readonly sketchPreviewRenderManager: GpuBsplineRenderManager;
-    
-    private constructor({
-        canvas,
-        device,
-        context,
-        depthTexture,
-        uniformsManager,
-        axesRenderManager,
-        bsplineRenderManager,
-        meshRenderManager,
-        sketchPreviewRenderManager,
-    }: {
-        canvas: HTMLCanvasElement,
-        device: GPUDevice,
-        context: GPUCanvasContext,
-        depthTexture: GPUTexture,
-        uniformsManager: GpuUniformsManager,
-        axesRenderManager: GpuAxesRenderManager,
-        bsplineRenderManager: GpuBsplineRenderManager,
-        meshRenderManager: GpuMeshRenderManager,
-        sketchPreviewRenderManager: GpuBsplineRenderManager,
-    }) {
-        this.canvas = canvas;
-        this.device = device;
-        this.context = context;
-        this.depthTexture = depthTexture;
-        this.uniformsManager = uniformsManager;
-        this.axesRenderManager = axesRenderManager;
-        this.bsplineRenderManager = bsplineRenderManager;
-        this.meshRenderManager = meshRenderManager;
-        this.sketchPreviewRenderManager = sketchPreviewRenderManager;
-    }
+    private constructor(
+        private readonly controlPoints: GpuControlPointsRenderManager,
+        private readonly device: GPUDevice,
+        private readonly context: GPUCanvasContext,
+        private readonly depthTexture: GPUTexture,
+        private readonly uniformsManager: GpuUniformsManager,
+        private readonly axesRenderManager: GpuAxesRenderManager,
+        private readonly bsplineRenderManager: GpuBsplineRenderManager,
+        private readonly meshRenderManager: GpuMeshRenderManager,
+        private readonly sketchPreviewRenderManager: GpuBsplineRenderManager,
+    ) {}
 
 
     static async create({
@@ -101,7 +72,7 @@ export class GpuRunner {
                     label: "matcap texture",
                     size: [512, 512],
                     format: "rgba8unorm",
-                    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+                    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
                 });
 
                 device.queue.copyExternalImageToTexture(
@@ -159,8 +130,8 @@ export class GpuRunner {
         });
 
 
-        const runner = new GpuRunner({
-            canvas,
+        return new GpuRunner(
+            new GpuControlPointsRenderManager(device, format, canvas.width, canvas.height),
             device,
             context,
             depthTexture,
@@ -169,17 +140,18 @@ export class GpuRunner {
             bsplineRenderManager,
             meshRenderManager,
             sketchPreviewRenderManager,
-        });
-        return runner;
+        );
     }
 
     draw({
         camera,
+        controls,
         bsplineStrips,
         meshStrips,
         sketchPreviewStrip,
     }: {
         camera: Camera,
+        controls: StrokeEntry | null,
         bsplineStrips: Float32Array[],
         meshStrips: MeshStrip[],
         sketchPreviewStrip: Float32Array | null,
@@ -193,7 +165,8 @@ export class GpuRunner {
             label: "command encoder",
         });
 
-        const view = this.context.getCurrentTexture().createView({
+        const output = this.context.getCurrentTexture();
+        const view = output.createView({
             label: "view",
         })
 
@@ -246,11 +219,16 @@ export class GpuRunner {
 
         renderPassEncoder.end();
 
+        this.controlPoints.select(controls, true);
+        this.controlPoints.highlight(controls);
+        this.controlPoints.draw(commandEncoder, output);
+
         this.device.queue.submit([commandEncoder.finish()]);
     }
 
 
     destroy() {
+        this.controlPoints.destroy();
         this.uniformsManager.destroy();
         this.axesRenderManager.destroy();
         this.bsplineRenderManager.destroy();

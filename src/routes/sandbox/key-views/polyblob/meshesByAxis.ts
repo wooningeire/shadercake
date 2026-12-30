@@ -1,6 +1,6 @@
 import { vec3, type Vec3 } from "wgpu-matrix";
 import { lerp, mod, REV } from "#lib/math.ts";
-import { orthoViews, type Bspline, type OrthoView } from "./Polyblob.svelte";
+import { orthoViews, type Polyblob, type OrthoView } from "./Polyblob.svelte";
 import { createTriangleStripVerts, type MeshStrip } from "./createMeshFromViews";
 import {
     N_RING_SAMPLES,
@@ -28,10 +28,10 @@ export type MeshesByAxis = readonly [
 ];
 
 
-export const createMeshesByAxis = (drawingsByView: ReadonlyMap<OrthoView, Bspline>): MeshesByAxis | null => {
-    const negXPoints = drawingsByView.get(orthoViews.facingNegX)?.points ?? null;
-    const negYPoints = drawingsByView.get(orthoViews.facingNegY)?.points ?? null;
-    const negZPoints = drawingsByView.get(orthoViews.facingNegZ)?.points ?? null;
+export const createMeshesByAxis = (drawingsByView: Polyblob["views"]): MeshesByAxis | null => {
+    const negXPoints = drawingsByView.get(orthoViews.facingNegX)?.samples ?? null;
+    const negYPoints = drawingsByView.get(orthoViews.facingNegY)?.samples ?? null;
+    const negZPoints = drawingsByView.get(orthoViews.facingNegZ)?.samples ?? null;
 
     const sampledSketches = [
         resampleSketch(negXPoints, orthoViews.facingNegX),

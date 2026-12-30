@@ -1,11 +1,8 @@
 import type { Vec3 } from "wgpu-matrix";
 import type { Camera } from "../camera/Camera.svelte";
-import { clamp, lerp } from "#lib/math.ts";
+import { BrushPoint } from "../../vector-brush/StrokeDraw";
 
 
-const CONTROL_POINT_SPACING = 6;
-const N_MAX_CONTROL_POINTS = 256;
-const N_MIN_CONTROL_POINTS = 4;
 const MIN_OUTLINE_AREA = 16;
 const PREVIEW_HALF_WIDTH_PX = 1;
 
@@ -54,59 +51,46 @@ export const createSketchPreviewStrip = (points: readonly SketchPoint[], canvas:
 };
 
 
-export const resampleControlPoints = (
-    outline: readonly SketchPoint[],
-    canvas: HTMLCanvasElement,
-    camera: Camera,
-): Vec3[] => {
-    const arcLengthsToPoint = [0];
+export const hasOutlineArea = (outline: readonly SketchPoint[]) => {
     let areaDouble = 0;
-
     for (const [index, start] of outline.entries()) {
         const end = outline[(index + 1) % outline.length];
-        const length = Math.hypot(end.x - start.x, end.y - start.y);
-        arcLengthsToPoint.push(arcLengthsToPoint[index] + length);
         areaDouble += start.x * end.y - end.x * start.y;
     }
 
-    if (Math.abs(areaDouble) < 2 * MIN_OUTLINE_AREA) {
-        return [];
-    }
-
-    const perimeter = arcLengthsToPoint[outline.length];
-    const nControlPoints = clamp(Math.ceil(perimeter / CONTROL_POINT_SPACING), N_MIN_CONTROL_POINTS, N_MAX_CONTROL_POINTS);
-
-    const cameraHeight = camera.orthoHeightY;
-    const cameraWidth = cameraHeight * camera.aspect;
-    const viewMatrix = camera.viewMat;
-
-    const controlPoints: Vec3[] = [];
-
-    let nSegment = 0;
-    for (let nControlPoint = 0; nControlPoint < nControlPoints; nControlPoint++) {
-        const distance = perimeter * nControlPoint / nControlPoints;
-        while (arcLengthsToPoint[nSegment + 1] <= distance) {
-            nSegment++;
-        }
-
-        const segmentStart = outline[nSegment];
-        const segmentEnd = outline[(nSegment + 1) % outline.length];
-
-        const startDistance = arcLengthsToPoint[nSegment];
-        const segmentLength = arcLengthsToPoint[nSegment + 1] - startDistance;
-
-        const segmentFac = (distance - startDistance) / segmentLength;
-
-        const x = lerp(segmentStart.x, segmentEnd.x, segmentFac);
-        const y = lerp(segmentStart.y, segmentEnd.y, segmentFac);
-        
-        // TODO replace with a matrix product
-        controlPoints.push(new Float32Array([
-            (x / canvas.width - 0.5) * cameraWidth - viewMatrix[12],
-            (0.5 - y / canvas.height) * cameraHeight - viewMatrix[13],
-            0,
-        ]));
-    }
-
-    return controlPoints;
+    return Math.abs(areaDouble) >= 2 * MIN_OUTLINE_AREA;
 };
+
+
+export class SketchProjection {
+    constructor(
+        readonly scale: number,
+        readonly originX: number,
+        readonly originY: number,
+    ) {}
+
+    static fromCamera(camera: Camera) {
+        const scale = camera.screenDims.height() / camera.orthoHeightY;
+
+        return new SketchProjection(
+            scale,
+            camera.screenDims.width() / 2 + camera.viewMat[12] * scale,
+            camera.screenDims.height() / 2 - camera.viewMat[13] * scale,
+        );
+    }
+
+    sample(point: BrushPoint): Vec3 {
+        // TODO replace with a matrix product
+        return new Float32Array([
+            (point.x - this.originX) / this.scale,
+            (this.originY - point.y) / this.scale,
+            0,
+        ]);
+    }
+
+    reproject(point: BrushPoint, previous: SketchProjection) {
+        const ratio = this.scale / previous.scale;
+        point.x = this.originX + (point.x - previous.originX) * ratio;
+        point.y = this.originY + (point.y - previous.originY) * ratio;
+    }
+}

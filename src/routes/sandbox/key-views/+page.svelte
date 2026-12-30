@@ -1,6 +1,7 @@
 <script lang="ts">
 import { onDestroy, onMount } from "svelte";
-import { vec3, type Vec3 } from "wgpu-matrix";
+import { vec3 } from "wgpu-matrix";
+import { Silhouette } from "./polyblob/Silhouette.svelte";
 import { GpuRunner } from "./GpuRunner.svelte";
 import { createBsplineTriangleStrip } from "./polyblob/sampleClosedBspline";
 import {
@@ -105,9 +106,9 @@ const beginDrawSilhouette = (view: OrthoView) => {
     const polyblob = store.selectedPolyblob;
     if (polyblob === null || !SKETCH_VIEWS.includes(view)) return;
 
-    return (points: Vec3[]) => {
+    return (silhouette: Silhouette) => {
         if (store.selectedPolyblob === polyblob) {
-            polyblob.views.set(view, new Bspline(points));
+            polyblob.views.set(view, silhouette);
         }
     };
 };
@@ -118,7 +119,7 @@ const bsplineStrips = $derived.by(() => {
 
     for (const polyblob of polyblobs.values()) {
         for (const [orthoView, spline] of polyblob.views) {
-            strips.push(createBsplineTriangleStrip(spline.points, orthoView));
+            strips.push(createBsplineTriangleStrip(spline.samples, orthoView));
         }
     }
 
@@ -131,9 +132,9 @@ const mesherInputs = $derived.by(() => {
 
 
     for (const polyblob of polyblobs.values()) {
-        const negXPoints = polyblob.views.get(orthoViews.facingNegX)?.points ?? null;
-        const negYPoints = polyblob.views.get(orthoViews.facingNegY)?.points ?? null;
-        const negZPoints = polyblob.views.get(orthoViews.facingNegZ)?.points ?? null;
+        const negXPoints = polyblob.views.get(orthoViews.facingNegX)?.samples ?? null;
+        const negYPoints = polyblob.views.get(orthoViews.facingNegY)?.samples ?? null;
+        const negZPoints = polyblob.views.get(orthoViews.facingNegZ)?.samples ?? null;
 
         if (negZPoints !== null) {
             const meshesByAxis = createMeshesByAxis(polyblob.views);
@@ -169,9 +170,27 @@ const meshStrips = $derived.by(() => {
     return strips;
 });
 
+const mainCanvasState = new OrbitCanvasState();
+const silhouette = $derived.by(() => {
+    const view = mainCanvasState.currentOrthoView;
+    if (view === null) {
+        return null;
+    }
+
+    const outline = store.selectedPolyblob?.views.get(view);
+    if (outline instanceof Silhouette) {
+        return outline;
+    }
+
+    return null;
+});
+
 $effect(() => {
+    silhouette?.project(mainCanvasState.projection);
+
     runner?.draw({
         camera: mainCanvasState.camera,
+        controls: silhouette?.entry ?? null,
         bsplineStrips,
         meshStrips,
         sketchPreviewStrip: mainCanvasState.sketchPreviewStrip,
@@ -179,7 +198,6 @@ $effect(() => {
 });
 
 
-const mainCanvasState = new OrbitCanvasState();
 const setMainCanvasOrhtoView = (view: OrthoView) => {
     mainCanvasState.currentOrthoView = view;
 };
@@ -232,6 +250,7 @@ const setMainCanvasOrhtoView = (view: OrthoView) => {
     <canvas-container>
         <OrbitCanvas
             canvasState={mainCanvasState}
+            {silhouette}
             {beginDrawSilhouette}
             width={600}
             height={600}
