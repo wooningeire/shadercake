@@ -8,8 +8,8 @@ const dabStride = dabFloatCount * Float32Array.BYTES_PER_ELEMENT;
 
 
 export class GpuBrushRenderManager {
-    private readonly stroke: GPUTexture;
-    private readonly painting: GPUTexture;
+    private readonly activeStrokeTexture: GPUTexture;
+    private readonly commitedStrokesTexture: GPUTexture;
     private readonly dabPipeline: GPURenderPipeline;
     private readonly dabBindGroup: GPUBindGroup;
     private readonly compositePipeline: GPURenderPipeline;
@@ -26,13 +26,13 @@ export class GpuBrushRenderManager {
         private readonly controlPointsRenderManager: GpuControlPointsRenderManager,
     ) {
         const size = {width, height};
-        this.stroke = device.createTexture({
+        this.activeStrokeTexture = device.createTexture({
             label: "active stroke",
             size,
             format,
             usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
         });
-        this.painting = device.createTexture({
+        this.commitedStrokesTexture = device.createTexture({
             label: "committed strokes",
             size,
             format,
@@ -103,8 +103,8 @@ export class GpuBrushRenderManager {
         this.compositeBindGroup = device.createBindGroup({
             layout: this.compositePipeline.getBindGroupLayout(0),
             entries: [
-                {binding: 0, resource: this.painting.createView()},
-                {binding: 1, resource: this.stroke.createView()},
+                {binding: 0, resource: this.commitedStrokesTexture.createView()},
+                {binding: 1, resource: this.activeStrokeTexture.createView()},
             ],
         });
     }
@@ -141,8 +141,8 @@ export class GpuBrushRenderManager {
         if (commitStroke) {
             encoder.copyTextureToTexture(
                 {texture: output},
-                {texture: this.painting},
-                {width: this.painting.width, height: this.painting.height},
+                {texture: this.commitedStrokesTexture},
+                {width: this.commitedStrokesTexture.width, height: this.commitedStrokesTexture.height},
             );
         }
 
@@ -173,7 +173,7 @@ export class GpuBrushRenderManager {
 
         const pass = encoder.beginRenderPass({
             colorAttachments: [{
-                view: this.stroke.createView(),
+                view: this.activeStrokeTexture.createView(),
                 loadOp: resetStroke ? "clear" : "load",
                 storeOp: "store",
             }],
@@ -188,8 +188,8 @@ export class GpuBrushRenderManager {
 
     destroy() {
         this.dabBuffer?.destroy();
-        this.painting.destroy();
-        this.stroke.destroy();
+        this.commitedStrokesTexture.destroy();
+        this.activeStrokeTexture.destroy();
         this.brushTexture.destroy();
         this.grainTexture.destroy();
     }

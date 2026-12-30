@@ -49,7 +49,7 @@ export class BrushStroke {
         };
 
         this.previousPoint = startPoint;
-        this.dabSpacing = brushWidth * 0.07;
+        this.dabSpacing = brushWidth * 0.05;
         this.distanceToNextDab = this.dabSpacing;
     }
 
