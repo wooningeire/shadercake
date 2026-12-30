@@ -1,7 +1,7 @@
-import { assert, expect, test } from "vitest";
+import { assert, expect, expectTypeOf, test } from "vitest";
 import { BrushBspline } from "./BrushBspline";
 import { BrushPoint, StrokeDraw } from "./StrokeDraw";
-import { StrokeEntry } from "./StrokeEntry";
+import { StrokeEntry, type Stroke } from "./StrokeEntry";
 import { StrokeEdit } from "./StrokeEdit";
 import { StrokeHitTester } from "./StrokeHitTester";
 
@@ -14,11 +14,11 @@ const createStroke = () => {
 };
 
 const createBspline = () => {
-    return new StrokeEntry("bspline", new BrushBspline(createStroke()));
+    return new StrokeEntry("bspline", BrushBspline.fit(createStroke()));
 };
 
 
-const hit = (entry: StrokeEntry, pointer: BrushPoint, insert = false) => {
+const hit = <Entry extends Stroke>(entry: Entry, pointer: BrushPoint, insert = false) => {
     const result = new StrokeHitTester(pointer).hit(entry, insert);
     assert.isNotNull(result);
 
@@ -31,12 +31,18 @@ test("hover prioritizes the nearest control point unless translating the stroke"
     const curve = entry.data.curves[0];
     const pointer = new BrushPoint(38, 1);
 
-    expect(hit(entry, pointer).target).toBe(curve.startTan);
-    expect(hit(entry, new BrushPoint(2, 0)).target).toBe(curve.start);
-    expect(hit(entry, new BrushPoint(55, 2)).target).toBe(entry);
+    expect(hit(entry, pointer).point).toBe(curve.startTan);
+    expect(hit(entry, new BrushPoint(2, 0)).point).toBe(curve.start);
+    expect(hit(entry, new BrushPoint(55, 2)).point).toBeNull();
 
     const translate = new StrokeHitTester(pointer);
-    expect(translate.find([entry])?.target).toBe(entry);
+    const translated = translate.find([entry]);
+    assert.isNotNull(translated);
+
+    expectTypeOf(translated.entry).toEqualTypeOf<StrokeEntry<"bspline">>();
+    expect(translated.entry).toBe(entry);
+    expect(translated.point).toBeNull();
+
     expect(new StrokeHitTester(new BrushPoint(55, 30)).hit(entry)).toBeNull();
 });
 
@@ -53,7 +59,7 @@ test("selecting and inserting uses the topmost stroke and skips its endpoints", 
     expect(top.data.points).toHaveLength(2);
 
     new StrokeEdit(result);
-    expect(top.data.points[1]).toBe(result.target);
+    expect(top.data.points[1]).toBe(result.point);
 
     const endpoint = new StrokeHitTester(new BrushPoint(0, 0));
     expect(endpoint.find(entries, true)).toBeNull();
@@ -77,7 +83,7 @@ test("hover previews the insertion position without splitting a curve or adding 
 
     expect(raw.data.points).toHaveLength(2);
     expect(spline.data.curves).toHaveLength(1);
-    expect(hit(raw, new BrushPoint(118, 3)).target).toBe(raw.data.points[1]);
+    expect(hit(raw, new BrushPoint(118, 3)).point).toBe(raw.data.points[1]);
 });
 
 
@@ -146,6 +152,8 @@ test("dragging a handle changes the dabs independently of the endpoints", () => 
 test("raw strokes support moving and inserting samples without needing to refit", () => {
     const entry = new StrokeEntry("none", createStroke());
     const edit = new StrokeEdit(hit(entry, new BrushPoint(60, 2), true));
+
+    expectTypeOf(edit.entry).toEqualTypeOf<StrokeEntry<"none">>();
     edit.move(new BrushPoint(60, 12));
 
     expect(entry.data.points[1]).toEqual(new BrushPoint(60, 10, 0.5));
@@ -158,7 +166,7 @@ test("raw strokes support moving and inserting samples without needing to refit"
 
 test("a stroke with one point can move without splitting or moving its shared point twice", () => {
     const stroke = new StrokeDraw(new BrushPoint(20, 20, 0.36), 8);
-    const entry = new StrokeEntry("bspline", new BrushBspline(stroke.data));
+    const entry = new StrokeEntry("bspline", BrushBspline.fit(stroke.data));
 
     const pointer = new BrushPoint(20, 20);
     expect(new StrokeHitTester(new BrushPoint(50, 50)).hit(entry)).toBeNull();

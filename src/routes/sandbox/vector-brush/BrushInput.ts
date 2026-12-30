@@ -1,13 +1,13 @@
 import { StrokeInput } from "#lib/vector-brush/StrokeInput.svelte.ts";
 import { StrokeDraw, type BrushPoint } from "#lib/vector-brush/StrokeDraw.ts";
-import type { StrokeEntry } from "#lib/vector-brush/StrokeEntry.ts";
+import type { Stroke } from "#lib/vector-brush/StrokeEntry.ts";
 import type { GpuControlPointsRenderManager } from "#lib/vector-brush/GpuControlPointsRenderManager.ts";
 import type { DrawingState } from "./DrawingState.svelte";
 import type { GpuBrushRenderManager } from "./brush-render/GpuBrushRenderManager";
 
 
 export class BrushInput extends StrokeInput<StrokeDraw> {
-    private preview: StrokeEntry | null = null;
+    private preview: Stroke | null = null;
 
     constructor(
         canvas: HTMLCanvasElement,
@@ -27,7 +27,7 @@ export class BrushInput extends StrokeInput<StrokeDraw> {
         return this.drawing.entries;
     }
 
-    protected selectEntry(entry: StrokeEntry | null) {
+    protected selectEntry(entry: Stroke | null) {
         this.drawing.selected = entry;
     }
 
@@ -92,7 +92,7 @@ export class BrushInput extends StrokeInput<StrokeDraw> {
     }
 
 
-    private drawBackground(excluded: StrokeEntry) {
+    private drawBackground(excluded: Stroke) {
         this.controls.select(null);
         this.brush.clearCommitted();
 
@@ -112,7 +112,7 @@ export class BrushInput extends StrokeInput<StrokeDraw> {
     }
 
 
-    protected drawEdit(entry: StrokeEntry) {
+    protected drawEdit(entry: Stroke) {
         if (this.preview !== entry) {
             this.drawBackground(entry);
         }

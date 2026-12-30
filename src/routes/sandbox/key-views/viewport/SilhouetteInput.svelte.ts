@@ -1,6 +1,5 @@
 import { StrokeInput } from "#lib/vector-brush/StrokeInput.svelte.ts";
 import { BrushStrokeData, type BrushPoint } from "#lib/vector-brush/StrokeDraw.ts";
-import type { StrokeEntry } from "#lib/vector-brush/StrokeEntry.ts";
 import { store } from "../Store.svelte";
 import { SKETCH_VIEWS } from "../polyblob/meshesByAxis";
 import type { OrthoView, Polyblob } from "../polyblob/Polyblob.svelte";
@@ -30,7 +29,7 @@ class Outline extends BrushStrokeData {
 }
 
 
-export class SilhouetteInput extends StrokeInput<Outline> {
+export class SilhouetteInput extends StrokeInput<Outline, ProjectedSilhouette> {
     sketchPreviewStrip = $state.raw<Float32Array | null>(null);
 
     constructor(
@@ -43,10 +42,8 @@ export class SilhouetteInput extends StrokeInput<Outline> {
 
     cancelStaleEdit() {
         const selected = this.selected;
-        const entry = this.edit?.entry;
-        if (!(entry instanceof ProjectedSilhouette)) {
-            return;
-        }
+        const entry = this.edit?.entry ?? null;
+        if (entry === null) return;
 
         if (entry.outline !== selected?.outline || entry.projection !== selected.projection) {
             this.cancel();
@@ -74,7 +71,7 @@ export class SilhouetteInput extends StrokeInput<Outline> {
     }
 
     protected readonly entries = $derived.by(() => {
-        const entries: StrokeEntry[] = [];
+        const entries: ProjectedSilhouette[] = [];
         for (const owner of this.polyblobs.values()) {
             const outline = this.outline(owner);
             if (outline !== null) {
@@ -85,9 +82,9 @@ export class SilhouetteInput extends StrokeInput<Outline> {
         return entries;
     });
 
-    protected selectEntry(entry: StrokeEntry | null) {
+    protected selectEntry(entry: ProjectedSilhouette | null) {
         const view = this.state.currentOrthoView;
-        if (entry instanceof ProjectedSilhouette) {
+        if (entry !== null) {
             store.selectedPolyblob = entry.owner;
         } else if (view && SKETCH_VIEWS.includes(view)) {
             store.selectedPolyblob = null;
@@ -127,9 +124,7 @@ export class SilhouetteInput extends StrokeInput<Outline> {
         }
     }
 
-    protected drawEdit(entry: StrokeEntry) {
-        if (entry instanceof ProjectedSilhouette) {
-            entry.update();
-        }
+    protected drawEdit(entry: ProjectedSilhouette) {
+        entry.update();
     }
 }

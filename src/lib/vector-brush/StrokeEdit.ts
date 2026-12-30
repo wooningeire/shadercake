@@ -1,15 +1,15 @@
-import { BrushBspline } from "./BrushBspline";
-import { BrushPoint, BrushStrokeData } from "./StrokeDraw";
+import type { Stroke } from "./StrokeEntry";
+import { BrushPoint } from "./StrokeDraw";
 import type { Cubic } from "./Cubic";
 import type { StrokeHit } from "./StrokeHitTester";
 
 
-export class StrokeEdit {
+export class StrokeEdit<Entry extends Stroke> {
     private readonly originals = new Map<BrushPoint, BrushPoint>();
     private splitCurve: Cubic | null = null;
     private last: BrushPoint;
 
-    constructor(private readonly hit: StrokeHit) {
+    constructor(private readonly hit: StrokeHit<Entry>) {
         this.last = hit.pointer;
 
         let point = hit.point;
@@ -40,7 +40,7 @@ export class StrokeEdit {
             this.track(point);
         }
 
-        if (this.entry.data instanceof BrushBspline) {
+        if (this.entry.format === "bspline") {
             for (const curve of this.entry.data.curves) {
                 if (point === null || point === curve.start) {
                     this.track(curve.start);
@@ -54,7 +54,7 @@ export class StrokeEdit {
             }
         }
 
-        if (this.entry.data instanceof BrushStrokeData && point === null) {
+        if (this.entry.format === "none" && point === null) {
             for (const sample of this.entry.data.points) {
                 this.track(sample);
             }
@@ -64,9 +64,9 @@ export class StrokeEdit {
 
     private insert(point: BrushPoint) {
         const {index, t} = this.hit;
-        const data = this.entry.data;
+        const {format, data} = this.entry;
 
-        if (data instanceof BrushBspline) {
+        if (format === "bspline") {
             this.splitCurve = data.curves[index];
             const [left, right] = this.splitCurve.split(t);
 
@@ -104,11 +104,11 @@ export class StrokeEdit {
             return;
         }
 
-        if (this.entry.data instanceof BrushBspline && this.splitCurve !== null) {
+        if (this.entry.format === "bspline" && this.splitCurve !== null) {
             this.entry.data.curves.splice(index, 2, this.splitCurve);
         }
 
-        if (this.entry.data instanceof BrushStrokeData) {
+        if (this.entry.format === "none") {
             this.entry.data.points.splice(index + 1, 1);
         }
     }

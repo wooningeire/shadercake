@@ -1,14 +1,14 @@
 import { BrushBspline } from "#lib/vector-brush/BrushBspline.ts";
 import type { BrushStrokeData } from "#lib/vector-brush/StrokeDraw.ts";
-import { StrokeEntry, type StrokePostprocessing } from "#lib/vector-brush/StrokeEntry.ts";
+import { StrokeEntry, type Stroke, type StrokePostprocessing } from "#lib/vector-brush/StrokeEntry.ts";
 
 
 export class DrawingState {
     brushWidthBase = $state(16);
     postprocessing = $state<StrokePostprocessing>("bspline");
 
-    readonly entries = $state<StrokeEntry[]>([]);
-    selected = $state<StrokeEntry | null>(null);
+    readonly entries = $state<Stroke[]>([]);
+    selected = $state<Stroke | null>(null);
     vectorMarkup = $state("[]");
 
 
@@ -21,7 +21,7 @@ export class DrawingState {
                 break;
 
             case "bspline":
-                spline = new StrokeEntry("bspline", new BrushBspline(data));
+                spline = new StrokeEntry("bspline", BrushBspline.fit(data));
                 this.entries.push(spline);
                 break;
         }

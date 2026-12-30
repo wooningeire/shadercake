@@ -1,29 +1,29 @@
 import { brushPointFromEvent, type BrushPoint } from "./StrokeDraw";
 import { StrokeEdit } from "./StrokeEdit";
-import type { StrokeEntry } from "./StrokeEntry";
+import type { Stroke } from "./StrokeEntry";
 import { StrokeHitTester } from "./StrokeHitTester";
 
 
-export abstract class StrokeInput<T> {
+export abstract class StrokeInput<T, Entry extends Stroke = Stroke> {
     private point = $state.raw<BrushPoint | null>(null);
     private insert = $state(false);
     private select = $state(false);
 
     private pointerId: number | null = null;
-    protected edit: StrokeEdit | null = null;
+    protected edit: StrokeEdit<Entry> | null = null;
     protected stroke: T | null = null;
 
     constructor(protected readonly canvas: HTMLCanvasElement) {}
 
-    abstract get selected(): StrokeEntry | null;
-    protected abstract get entries(): readonly StrokeEntry[];
-    protected abstract selectEntry(entry: StrokeEntry | null): void;
+    abstract get selected(): Entry | null;
+    protected abstract get entries(): readonly Entry[];
+    protected abstract selectEntry(entry: Entry | null): void;
 
     protected abstract beginStroke(point: BrushPoint): T | null;
     protected abstract extendStroke(stroke: T, points: Iterable<BrushPoint>): void;
     protected abstract finishStroke(stroke: T, point: BrushPoint | null): void;
 
-    protected abstract drawEdit(entry: StrokeEntry): void;
+    protected abstract drawEdit(entry: Entry): void;
     protected commitEdit?(): void;
 
 
@@ -36,11 +36,11 @@ export abstract class StrokeInput<T> {
             return null;
         }
 
-        return this.hit(this.point)?.target ?? null;
+        return this.hit(this.point);
     });
 
     private hit(point: BrushPoint, commit = false) {
-        const tester = new StrokeHitTester(point);
+        const tester = new StrokeHitTester<Entry>(point);
         if (!this.select) {
             return tester.hit(this.selected, this.insert);
         }
@@ -73,7 +73,7 @@ export abstract class StrokeInput<T> {
     }
 
 
-    private modifiers = (event: KeyboardEvent | PointerEvent) => {
+    private modifiers = (event: Pick<KeyboardEvent, "shiftKey" | "ctrlKey" | "metaKey">) => {
         this.insert = event.shiftKey;
         this.select = event.ctrlKey || event.metaKey;
     };
@@ -197,7 +197,7 @@ export abstract class StrokeInput<T> {
         }
     }
 
-    private finishEdit(edit: StrokeEdit, point: BrushPoint | null) {
+    private finishEdit(edit: StrokeEdit<Entry>, point: BrushPoint | null) {
         if (point === null) {
             if (edit.changed) {
                 edit.cancel();

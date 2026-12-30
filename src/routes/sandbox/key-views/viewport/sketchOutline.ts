@@ -36,7 +36,7 @@ export const createSketchPreviewStrip = (points: readonly BrushPoint[], canvas: 
 };
 
 
-export const hasOutlineArea = (outline: readonly BrushPoint[]) => {
+export const outlineAreaIsLargeEnough = (outline: readonly BrushPoint[]) => {
     let areaDouble = 0;
     for (const [index, start] of outline.entries()) {
         const end = outline[(index + 1) % outline.length];

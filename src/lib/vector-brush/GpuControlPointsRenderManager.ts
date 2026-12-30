@@ -1,6 +1,6 @@
-import { BrushBspline } from "./BrushBspline";
-import { BrushStrokeData, type BrushPoint } from "./StrokeDraw";
-import { StrokeEntry } from "./StrokeEntry";
+import type { StrokeHit } from "./StrokeHitTester";
+import type { BrushPoint } from "./StrokeDraw";
+import type { Stroke } from "./StrokeEntry";
 import shaderSrc from "./control_points.wgsl?raw";
 
 const stride = 4 * Float32Array.BYTES_PER_ELEMENT;
@@ -10,7 +10,7 @@ export class GpuControlPointsRenderManager {
     private readonly pipeline: GPURenderPipeline;
     private buffer: GPUBuffer | null = null;
     private hasHandles = false;
-    private selected: StrokeEntry | null = null;
+    private selected: Stroke | null = null;
 
     private highlightBuffer: GPUBuffer | null = null;
     private nHighlights = 0;
@@ -59,7 +59,7 @@ export class GpuControlPointsRenderManager {
     }
 
 
-    select(entry: StrokeEntry | null, refresh = false) {
+    select(entry: Stroke | null, refresh = false) {
         if (!refresh && entry === this.selected) {
             return;
         }
@@ -73,8 +73,8 @@ export class GpuControlPointsRenderManager {
         }
     }
 
-    private uploadControls(entry: StrokeEntry) {
-        if (entry.data instanceof BrushBspline) {
+    private uploadControls(entry: Stroke) {
+        if (entry.format === "bspline") {
             this.hasHandles = true;
 
             const positions = this.allocate(entry.data.curves.length * 2);
@@ -88,7 +88,7 @@ export class GpuControlPointsRenderManager {
 
         }
         
-        else if (entry.data instanceof BrushStrokeData) {
+        else if (entry.format === "none") {
             this.hasHandles = false;
 
             const positions = this.allocate(entry.data.points.length);
@@ -115,20 +115,20 @@ export class GpuControlPointsRenderManager {
     }
 
 
-    highlight(target: StrokeEntry | BrushPoint | null) {
+    highlight(target: StrokeHit | null) {
         this.nHighlights = 0;
         if (target === null) {
             return;
         }
 
         let positions = this.marker;
-        if (target instanceof StrokeEntry) {
+        if (target.point === null) {
             this.highlightVertex = 16;
-            positions = this.strokePositions(target);
+            positions = this.strokePositions(target.entry);
         } else {
             this.highlightVertex = 12;
-            positions[0] = target.x;
-            positions[1] = target.y;
+            positions[0] = target.point.x;
+            positions[1] = target.point.y;
         }
 
         if (this.highlightBuffer === null || this.highlightBuffer.size < positions.byteLength) {
@@ -144,9 +144,9 @@ export class GpuControlPointsRenderManager {
     }
 
 
-    private strokePositions(entry: StrokeEntry) {
-        const data = entry.data;
-        if (data instanceof BrushStrokeData) {
+    private strokePositions(entry: Stroke) {
+        const {format, data} = entry;
+        if (format === "none") {
             return this.segments(data.points[0], data.points, data.points.length);
         }
 

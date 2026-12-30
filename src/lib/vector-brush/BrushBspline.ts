@@ -189,18 +189,13 @@ class CurveFitter {
 
 
 export class BrushBspline {
-    readonly brushWidth: number;
-    readonly curves: Cubic[];
+    constructor(
+        readonly brushWidth: number,
+        readonly curves: Cubic[],
+    ) {}
 
-    constructor(strokeData: BrushStrokeData | Cubic[]) {
-        if (Array.isArray(strokeData)) {
-            this.brushWidth = 1;
-            this.curves = strokeData;
-            return;
-        }
-
-        this.brushWidth = strokeData.brushWidth;
-        this.curves = new CurveFitter(strokeData.points).curves();
+    static fit(stroke: BrushStrokeData) {
+        return new BrushBspline(stroke.brushWidth, new CurveFitter(stroke.points).curves());
     }
 
     *samples() {

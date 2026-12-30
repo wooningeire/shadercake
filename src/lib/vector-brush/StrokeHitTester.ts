@@ -1,27 +1,22 @@
 import { clamp } from "#lib/math.ts";
-import { BrushBspline } from "./BrushBspline";
-import { BrushStrokeData, interpolate, type BrushPoint } from "./StrokeDraw";
-import type { StrokeEntry } from "./StrokeEntry";
+import { interpolate, type BrushPoint } from "./StrokeDraw";
+import type { Stroke } from "./StrokeEntry";
 import type { Cubic } from "./Cubic";
 
 
-export class StrokeHit {
+export class StrokeHit<Entry extends Stroke = Stroke> {
     constructor(
-        readonly entry: StrokeEntry,
+        readonly entry: Entry,
         readonly pointer: BrushPoint,
         readonly point: BrushPoint | null = null,
         readonly index = -1,
         readonly t = 0,
     ) {}
-
-    get target() {
-        return this.point ?? this.entry;
-    }
 }
 
 
-export class StrokeHitTester {
-    entry: StrokeEntry | null = null;
+export class StrokeHitTester<Entry extends Stroke = Stroke> {
+    entry: Entry | null = null;
 
     private distance = Infinity;
     private index = -1;
@@ -31,7 +26,7 @@ export class StrokeHitTester {
     constructor(private readonly pointer: BrushPoint) {}
 
 
-    hit(entry: StrokeEntry | null, insert = false) {
+    hit<E extends Entry>(entry: E | null, insert = false) {
         if (entry === null) {
             return null;
         }
@@ -51,13 +46,13 @@ export class StrokeHitTester {
     }
 
 
-    find(entries: readonly StrokeEntry[], insert = false) {
+    find<E extends Entry>(entries: readonly E[], insert = false) {
         this.entry = null;
 
         for (let i = entries.length - 1; i >= 0; i--) {
             if (this.test(entries[i])) {
                 this.entry = entries[i];
-                return this.strokeHit(this.entry, insert);
+                return this.strokeHit(entries[i], insert);
             }
         }
 
@@ -65,7 +60,7 @@ export class StrokeHitTester {
     }
 
 
-    private strokeHit(entry: StrokeEntry, insert: boolean) {
+    private strokeHit<E extends Entry>(entry: E, insert: boolean) {
         if (!insert) {
             return new StrokeHit(entry, this.pointer);
         }
@@ -74,32 +69,33 @@ export class StrokeHitTester {
             return null;
         }
 
-        return new StrokeHit(entry, this.pointer, this.position(entry), this.index, this.t);
+        return new StrokeHit(entry, this.pointer, this.positionOn(entry), this.index, this.t);
     }
 
 
-    private controlPoint({data}: StrokeEntry) {
+    private controlPoint({format, data}: Stroke) {
         this.distance = 7;
         this.point = null;
 
-        if (data instanceof BrushBspline) {
+        if (format === "bspline") {
             for (const curve of data.curves) {
-                this.checkPoint(curve.start);
-                this.checkPoint(curve.end);
+                this.testPoint(curve.start);
+                this.testPoint(curve.end);
 
-                this.checkPoint(curve.startTan);
-                this.checkPoint(curve.endTan);
+                this.testPoint(curve.startTan);
+                this.testPoint(curve.endTan);
             }
         } else {
             for (const point of data.points) {
-                this.checkPoint(point);
+                this.testPoint(point);
             }
         }
 
         return this.point;
     }
 
-    private checkPoint(point: BrushPoint) {
+
+    private testPoint(point: BrushPoint) {
         const distance = Math.hypot(point.x - this.pointer.x, point.y - this.pointer.y);
 
         if (distance < this.distance) {
@@ -108,8 +104,9 @@ export class StrokeHitTester {
         }
     }
 
-    private position(entry: StrokeEntry) {
-        if (entry.data instanceof BrushBspline) {
+
+    private positionOn(entry: Stroke) {
+        if (entry.format === "bspline") {
             return entry.data.curves[this.index].sample(this.t);
         }
 
@@ -117,26 +114,27 @@ export class StrokeHitTester {
         return interpolate(points[this.index], points[this.index + 1], this.t);
     }
 
-    private test(entry: StrokeEntry) {
+
+    private test(entry: Stroke) {
         const radius = Math.max(6, entry.data.brushWidth / 2);
         this.distance = radius;
         this.index = -1;
 
-        if (entry.data instanceof BrushStrokeData) {
+        if (entry.format === "none") {
             const points = entry.data.points;
 
             for (let i = 1; i < points.length; i++) {
-                this.segment(points[i - 1], points[i], i - 1, 0, 1);
+                this.testSegment(points[i - 1], points[i], i - 1, 0, 1);
             }
 
             if (points.length === 1) {
-                this.segment(points[0], points[0], 0, 0, 1);
+                this.testSegment(points[0], points[0], 0, 0, 1);
             }
         }
 
-        if (entry.data instanceof BrushBspline) {
+        if (entry.format === "bspline") {
             for (let i = 0; i < entry.data.curves.length; i++) {
-                this.curve(entry.data.curves[i], i, radius);
+                this.testCubic(entry.data.curves[i], i, radius);
             }
         }
 
@@ -144,7 +142,7 @@ export class StrokeHitTester {
     }
 
 
-    private curve(curve: Cubic, index: number, radius: number) {
+    private testCubic(curve: Cubic, index: number, radius: number) {
         const {start, startTan, endTan, end} = curve;
         const {x, y} = this.pointer;
 
@@ -160,14 +158,14 @@ export class StrokeHitTester {
 
         for (let i = 1; i <= count; i++) {
             const next = curve.sample(i / count);
-            this.segment(previous, next, index, i - 1, count);
+            this.testSegment(previous, next, index, i - 1, count);
 
             previous = next;
         }
     }
 
 
-    private segment(a: BrushPoint, b: BrushPoint, index: number, step: number, count: number) {
+    private testSegment(a: BrushPoint, b: BrushPoint, index: number, step: number, count: number) {
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const squared = dx * dx + dy * dy;

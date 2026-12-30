@@ -12,7 +12,7 @@ export class ProjectedSilhouette extends StrokeEntry<"bspline"> {
         readonly projection: SketchProjection,
     ) {
         // coords in screen space
-        super("bspline", new BrushBspline(projection.closedCurves(outline.curves)));
+        super("bspline", new BrushBspline(1, projection.closedCurves(outline.curves)));
     }
 
     update() {

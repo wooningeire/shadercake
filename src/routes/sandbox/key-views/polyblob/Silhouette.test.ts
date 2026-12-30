@@ -50,7 +50,7 @@ test("dragging the closing knot moves both handles and updates the outline", () 
 
     const edit = beginEdit(silhouette, new BrushPoint(100, 100), false);
     edit.move(new BrushPoint(125, 150));
-    silhouette.update();
+    edit.entry.update();
 
     expect(last.endTan.x).toBeCloseTo(incoming + 25);
     expect(curves[0].startTan.x).toBeCloseTo(outgoing + 25);

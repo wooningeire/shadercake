@@ -1,24 +1,28 @@
-import { BrushBspline } from "./BrushBspline";
+import type { BrushBspline } from "./BrushBspline";
 import { StrokeDraw, type BrushStrokeData } from "./StrokeDraw";
 
-export type StrokePostprocessing = "none" | "bspline";
-export type BrushstrokeData<T extends StrokePostprocessing = StrokePostprocessing> =
-    T extends "none" ? BrushStrokeData :
-    T extends "bspline" ? BrushBspline :
-    never;
+type StrokeData = {
+    none: BrushStrokeData,
+    bspline: BrushBspline,
+};
+
+export type StrokePostprocessing = keyof StrokeData;
+export type Stroke = {
+    [Format in StrokePostprocessing]: StrokeEntry<Format>;
+}[StrokePostprocessing];
 
 
-export class StrokeEntry<T extends StrokePostprocessing = StrokePostprocessing> {
+export class StrokeEntry<Format extends StrokePostprocessing> {
     constructor(
-        readonly format: T,
-        readonly data: BrushstrokeData<T>,
-    ) {} 
+        readonly format: Format,
+        readonly data: StrokeData[Format],
+    ) {}
 
 
-    constructDabs() {
-        const data = this.data;
+    constructDabs(this: Stroke) {
+        const {format, data} = this;
 
-        if (data instanceof BrushBspline) {
+        if (format === "bspline") {
             const stroke = new StrokeDraw(data.curves[0].start, data.brushWidth);
             return stroke.replay(data.samples());
         }
