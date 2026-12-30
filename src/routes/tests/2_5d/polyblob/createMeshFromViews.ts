@@ -1,6 +1,6 @@
 import { vec3, type Vec3 } from "wgpu-matrix";
 import { sampleClosedBspline } from "./sampleClosedBspline";
-import { lerp, REV } from "../math";
+import { lerp, REV } from "#lib/math.ts";
 
 const N_MESH_HEIGHT_SEGMENTS = 32;
 const N_RING_SEGMENTS = 32;

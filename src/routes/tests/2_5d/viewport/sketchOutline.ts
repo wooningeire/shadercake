@@ -1,6 +1,6 @@
 import type { Vec3 } from "wgpu-matrix";
 import type { Camera } from "../Camera.svelte";
-import { clamp, lerp } from "../math";
+import { clamp, lerp } from "#lib/math.ts";
 
 
 const CONTROL_POINT_SPACING = 6;

@@ -1,5 +1,5 @@
 import type { Vec3 } from "wgpu-matrix";
-import { PI } from "../math.ts";
+import { PI } from "#lib/math.ts";
 import { SvelteMap } from "svelte/reactivity";
 
 

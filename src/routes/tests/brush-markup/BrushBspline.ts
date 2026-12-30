@@ -1,4 +1,4 @@
-import { clamp } from "../2_5d/math";
+import { clamp } from "#lib/math.ts";
 import { BrushPoint as BrushPoint, BrushStroke, type BrushStrokeData } from "./BrushStroke";
 
 const positionTolerance = 2.5;

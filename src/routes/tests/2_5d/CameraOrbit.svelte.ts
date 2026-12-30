@@ -1,6 +1,6 @@
 import { mat3, mat4, vec3, type Mat4, type Vec3 } from "wgpu-matrix";
 import type { CameraControlScheme } from "./Camera.svelte";
-import { mod, PI, PI_2, REV } from "./math.ts";
+import { mod, PI, PI_2, REV } from "#lib/math.ts";
 
 type Point = { x: number; y: number };
 

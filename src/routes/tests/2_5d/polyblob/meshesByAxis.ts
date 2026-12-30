@@ -1,5 +1,5 @@
 import { vec3, type Vec3 } from "wgpu-matrix";
-import { lerp, mod, REV } from "../math";
+import { lerp, mod, REV } from "#lib/math.ts";
 import { orthoViews, type Bspline, type OrthoView } from "./Polyblob.svelte";
 import { createTriangleStripVerts, type MeshStrip } from "./createMeshFromViews";
 import {
