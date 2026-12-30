@@ -36,7 +36,7 @@ export class GpuBrushRenderManager {
             label: "committed strokes",
             size,
             format,
-            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
         });
 
         const dabModule = device.createShaderModule({code: renderBrushModuleSrc});
@@ -107,6 +107,22 @@ export class GpuBrushRenderManager {
                 {binding: 1, resource: this.activeStrokeTexture.createView()},
             ],
         });
+    }
+
+
+    clearCommitted() {
+        const encoder = this.device.createCommandEncoder();
+
+        const pass = encoder.beginRenderPass({
+            colorAttachments: [{
+                view: this.commitedStrokesTexture.createView(),
+                loadOp: "clear",
+                storeOp: "store",
+            }],
+        });
+
+        pass.end();
+        this.device.queue.submit([encoder.finish()]);
     }
 
 
@@ -181,7 +197,10 @@ export class GpuBrushRenderManager {
         pass.setPipeline(this.dabPipeline);
         pass.setBindGroup(0, this.dabBindGroup);
         pass.setVertexBuffer(0, this.dabBuffer);
-        pass.draw(4, dabs.length);
+        if (dabs.length > 0) {
+            pass.draw(4, dabs.length);
+        }
+
         pass.end();
     }
 

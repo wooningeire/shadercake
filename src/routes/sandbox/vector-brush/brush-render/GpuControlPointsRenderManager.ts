@@ -1,3 +1,5 @@
+import { BrushBspline } from "../BrushBspline";
+import { BrushStrokeData } from "../BrushStroke";
 import type { BrushstrokeEntry } from "../BrushstrokeEntry";
 import shaderSrc from "./control_points.wgsl?raw";
 
@@ -56,7 +58,7 @@ export class GpuControlPointsRenderManager {
         if (entry === null) return;
 
 
-        if (entry.isBspline()) {
+        if (entry.data instanceof BrushBspline) {
             this.hasHandles = true;
 
             const positions = this.allocate(entry.data.curves.length * 2);
@@ -70,7 +72,9 @@ export class GpuControlPointsRenderManager {
 
         }
         
-        else if (entry.isNone()) {
+        else if (entry.data instanceof BrushStrokeData) {
+            this.hasHandles = false;
+
             const positions = this.allocate(entry.data.points.length);
             let offset = 0;
 

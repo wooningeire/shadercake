@@ -1,43 +1,14 @@
 <script lang="ts">
-import { BrushBspline } from "./BrushBspline";
+import { BrushDrawing } from "./BrushDrawing.svelte";
 import { GpuRunner } from "./GpuRunner.svelte";
-    import { BrushstrokeEntry, type StrokePostprocessing } from "./BrushstrokeEntry";
-    import BrushstrokeEntryList from "./BrushstrokeEntryList.svelte";
+import BrushstrokeEntryList from "./BrushstrokeEntryList.svelte";
 
+
+const drawing = new BrushDrawing();
 let canvas = $state<HTMLCanvasElement | null>(null);
 
-let brushWidthBase = $state(16);
-
-
-let postprocessing = $state<StrokePostprocessing>("bspline");
-
-
-const brushstrokeEntries: BrushstrokeEntry[] = $state([]);
-let selectedBrushstroke = $state<BrushstrokeEntry | null>(null);
-let vectorMarkup = $state("[]");
-
-GpuRunner.mount({
-    getSelectedBrushstroke: () => selectedBrushstroke,
-    getCanvas: () => canvas,
-    getBrushWidthBase: () => brushWidthBase,
-    onFinishStroke: (strokeData) => {
-        let spline = null;
-
-        switch (postprocessing) {
-            case "none":
-                brushstrokeEntries.push(new BrushstrokeEntry("none", strokeData));
-                break;
-
-            case "bspline":
-                spline = new BrushBspline(strokeData);
-                brushstrokeEntries.push(new BrushstrokeEntry("bspline", spline));
-                break;
-        }
-
-        vectorMarkup = JSON.stringify(brushstrokeEntries, null, 4);
-
-        return spline;
-    },
+GpuRunner.mount(drawing, () => {
+    return canvas;
 });
 
 
@@ -53,12 +24,12 @@ const renderVectorMarkup = () => {
         <label>
             <input
                 type="range"
-                bind:value={brushWidthBase}
+                bind:value={drawing.brushWidthBase}
                 min={0}
                 max={50}
             />
 
-            {brushWidthBase.toFixed(2)}
+            {drawing.brushWidthBase.toFixed(2)}
         </label>
 
         <h3>stroke postprocessing</h3>
@@ -66,7 +37,7 @@ const renderVectorMarkup = () => {
         <label>
             <input
                 type="radio"
-                bind:group={postprocessing}
+                bind:group={drawing.postprocessing}
                 value="none"
             />
 
@@ -76,7 +47,7 @@ const renderVectorMarkup = () => {
         <label>
             <input
                 type="radio"
-                bind:group={postprocessing}
+                bind:group={drawing.postprocessing}
                 value="bspline"
             />
 
@@ -86,14 +57,14 @@ const renderVectorMarkup = () => {
         <h3>outliner</h3>
 
         <BrushstrokeEntryList
-            {brushstrokeEntries}
-            bind:selected={selectedBrushstroke}
+            brushstrokeEntries={drawing.entries}
+            bind:selected={drawing.selected}
         />
 
         <h3>text editor</h3>
 
         <textarea
-            bind:value={vectorMarkup}
+            bind:value={drawing.vectorMarkup}
         ></textarea>
 
         <button onclick={renderVectorMarkup}>render</button>

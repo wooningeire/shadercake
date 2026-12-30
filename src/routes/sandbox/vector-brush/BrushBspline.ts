@@ -1,5 +1,6 @@
 import { clamp } from "#lib/math.ts";
-import { BrushPoint as BrushPoint, BrushStroke, type BrushStrokeData } from "./BrushStroke";
+import { BrushPoint, type BrushStrokeData } from "./BrushStroke";
+import { Cubic } from "./Cubic";
 
 const positionTolerance = 2.5;
 const pressureTolerance = 0.5;
@@ -8,38 +9,6 @@ const normalizedTolerance = 1;
 const distance = (a: BrushPoint, b: BrushPoint) => {
     return Math.hypot(a.x - b.x, a.y - b.y);
 };
-
-
-/**
- * a cubic bezier
- */
-class Cubic {
-    constructor(
-        readonly start: BrushPoint,
-        readonly startTan: BrushPoint,
-        readonly endTan: BrushPoint,
-        readonly end: BrushPoint,
-    ) {}
-
-    sample(t: number) {
-        const u = 1 - t;
-
-        const startWeight = u * u * u;
-        const startTanWeight = 3 * u * u * t;
-        const endTanWeight = 3 * u * t * t;
-        const endWeight = t * t * t;
-
-        const point = new BrushPoint();
-        for (const key of ["x", "y", "pressure"] as const) {
-            point[key] = startWeight * this.start[key]
-                + startTanWeight * this.startTan[key]
-                + endTanWeight * this.endTan[key]
-                + endWeight * this.end[key];
-        }
-
-        return point;
-    }
-}
 
 
 class LeastSquaresSolver {
@@ -228,34 +197,15 @@ export class BrushBspline {
         this.curves = new CurveFitter(strokeData.points).curves();
     }
 
-    private *samples() {
+    *samples() {
         for (const curve of this.curves) {
-            const linearLength = distance(curve.start, curve.startTan)
-                + distance(curve.startTan, curve.endTan)
-                + distance(curve.endTan, curve.end);
-            const nSamples = Math.ceil(linearLength);
-
-            yield curve.start;
+            const nSamples = curve.nSamples();
 
             for (let t = 1; t < nSamples; t++) {
                 yield curve.sample(t / nSamples);
             }
+
+            yield curve.end;
         }
-
-        yield this.curves.at(-1)!.end;
-    }
-
-    constructDabs() {
-        const stroke = new BrushStroke({
-            startPoint: this.curves[0].start,
-            brushWidth: this.brushWidth,
-        });
-
-        const {dabs} = stroke.extend(this.samples());
-        if (dabs.length === 0) {
-            dabs.push(stroke.firstDab());
-        }
-
-        return dabs;
     }
 }
