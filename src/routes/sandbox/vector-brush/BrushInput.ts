@@ -1,12 +1,15 @@
 import type { DrawingState } from "./DrawingState.svelte";
+import { BrushHover } from "./BrushHover.svelte";
 import { StrokeDraw, brushPointFromEvent, type BrushPoint } from "./StrokeDraw";
 import type { StrokeEntry } from "./StrokeEntry";
 import { StrokeEdit } from "./StrokeEdit";
+import { StrokeHitTester } from "./StrokeHitTester";
 import type { GpuBrushRenderManager } from "./brush-render/GpuBrushRenderManager";
 import type { GpuControlPointsRenderManager } from "./brush-render/GpuControlPointsRenderManager";
 
 
 export class BrushInput {
+    private readonly hover: BrushHover;
     private pointerId: number | null = null;
     private activeAction: StrokeDraw | StrokeEdit | null = null;
     private preview: StrokeEntry | null = null;
@@ -17,11 +20,15 @@ export class BrushInput {
         private readonly controls: GpuControlPointsRenderManager,
         private readonly brush: GpuBrushRenderManager,
         private readonly drawing: DrawingState,
-    ) {}
+    ) {
+        this.hover = new BrushHover(canvas, drawing);
+    }
 
 
     showSelection() {
         this.controls.select(this.drawing.selected);
+        this.controls.highlight(this.hover.target);
+
         this.brush.draw({
             output: this.context.getCurrentTexture(),
             resetStroke: this.preview === null && !(this.activeAction instanceof StrokeDraw),
@@ -40,21 +47,18 @@ export class BrushInput {
         canvas.addEventListener("pointerup", this.end, {signal});
         canvas.addEventListener("pointercancel", this.end, {signal});
         canvas.addEventListener("lostpointercapture", this.end, {signal});
+        this.hover.listen(signal);
     }
 
 
     private begin = (event: PointerEvent) => {
         if (this.activeAction !== null || event.button !== 0) return;
 
+        this.hover.clear();
         const point = brushPointFromEvent(event, this.canvas);
         const select = event.ctrlKey || event.metaKey;
 
-        if (select) {
-            this.drawing.select(point);
-        }
-
-
-        this.beginEdit(point, event.shiftKey, select);
+        this.activeAction = this.beginEdit(point, event.shiftKey, select);
         if (this.activeAction === null && (select || event.shiftKey)) return;
 
 
@@ -86,20 +90,23 @@ export class BrushInput {
     }
 
     private beginEdit(point: BrushPoint, insert: boolean, select: boolean) {
-        const entry = this.drawing.selected;
-        if (entry === null) {
-            return;
+        const tester = new StrokeHitTester(point);
+        const hit = this.drawing.hit(tester, insert, select);
+
+        if (select) {
+            this.drawing.selected = tester.entry;
         }
 
-        const edit = new StrokeEdit(entry, point);
-        if (!edit.begin({insert, translate: select})) {
-            return;
+        if (hit === null) {
+            return null;
         }
 
-        this.activeAction = edit;
-        if (insert) {
+        const edit = new StrokeEdit(hit);
+        if (edit.changed) {
             this.drawEdit(edit);
         }
+
+        return edit;
     }
 
 
@@ -128,7 +135,7 @@ export class BrushInput {
             this.drawBackground(edit.entry);
         }
 
-        this.controls.select(this.drawing.selected);
+        this.controls.select(this.drawing.selected, true);
         this.brush.draw({
             output: this.context.getCurrentTexture(),
             dabs: edit.entry.constructDabs(),
@@ -138,7 +145,12 @@ export class BrushInput {
 
 
     private move = (event: PointerEvent) => {
-        if (this.pointerId !== event.pointerId || this.activeAction === null) {
+        if (this.activeAction === null) {
+            this.hover.update(event);
+            return;
+        }
+
+        if (this.pointerId !== event.pointerId) {
             return;
         }
 
@@ -184,6 +196,10 @@ export class BrushInput {
         const active = this.activeAction;
         this.activeAction = null;
         this.pointerId = null;
+
+        if (event.type === "pointerup") {
+            this.hover.update(event);
+        }
 
         if (active instanceof StrokeEdit) {
             this.finishEdit(active, event);

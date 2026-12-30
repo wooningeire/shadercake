@@ -1,8 +1,9 @@
-import { expect, test } from "vitest";
+import { assert, expect, test } from "vitest";
 import { BrushBspline } from "./BrushBspline";
 import { BrushPoint, StrokeDraw } from "./StrokeDraw";
 import { StrokeEntry } from "./StrokeEntry";
 import { StrokeEdit } from "./StrokeEdit";
+import { StrokeHitTester } from "./StrokeHitTester";
 
 
 const createStroke = () => {
@@ -17,16 +18,75 @@ const createBspline = () => {
 };
 
 
+const hit = (entry: StrokeEntry, pointer: BrushPoint, insert = false) => {
+    const result = new StrokeHitTester(pointer).hit(entry, insert);
+    assert.isNotNull(result);
+
+    return result;
+};
+
+
+test("hover prioritizes the nearest control point unless translating the stroke", () => {
+    const entry = createBspline();
+    const curve = entry.data.curves[0];
+    const pointer = new BrushPoint(38, 1);
+
+    expect(hit(entry, pointer).target).toBe(curve.startTan);
+    expect(hit(entry, new BrushPoint(2, 0)).target).toBe(curve.start);
+    expect(hit(entry, new BrushPoint(55, 2)).target).toBe(entry);
+
+    const translate = new StrokeHitTester(pointer);
+    expect(translate.find([entry])?.target).toBe(entry);
+    expect(new StrokeHitTester(new BrushPoint(55, 30)).hit(entry)).toBeNull();
+});
+
+
+test("selecting and inserting uses the topmost stroke and skips its endpoints", () => {
+    const top = new StrokeEntry("none", createStroke());
+    const entries = [createBspline(), top];
+
+    const tester = new StrokeHitTester(new BrushPoint(60, 4));
+    const result = tester.find(entries, true);
+    assert.isNotNull(result);
+
+    expect(result.entry).toBe(top);
+    expect(top.data.points).toHaveLength(2);
+
+    new StrokeEdit(result);
+    expect(top.data.points[1]).toBe(result.target);
+
+    const endpoint = new StrokeHitTester(new BrushPoint(0, 0));
+    expect(endpoint.find(entries, true)).toBeNull();
+    expect(endpoint.entry).toBe(top);
+});
+
+
+test("hover previews the insertion position without splitting a curve or adding a raw point", () => {
+    const raw = new StrokeEntry("none", createStroke());
+    const spline = createBspline();
+
+    for (const entry of [raw, spline]) {
+        const {point} = hit(entry, new BrushPoint(60, 4), true);
+        assert.isNotNull(point);
+
+        expect(point.x).toBeCloseTo(60);
+        expect(point.y).toBeCloseTo(0);
+
+        expect(new StrokeHitTester(new BrushPoint(0, 0)).hit(entry, true)).toBeNull();
+    }
+
+    expect(raw.data.points).toHaveLength(2);
+    expect(spline.data.curves).toHaveLength(1);
+    expect(hit(raw, new BrushPoint(118, 3)).target).toBe(raw.data.points[1]);
+});
+
+
 test("splitting a curved stroke preserves its shape and pressure almost exactly", () => {
     const entry = createBspline();
     const original = entry.data.curves[0];
     original.startTan.y = 80;
 
-    const edit = new StrokeEdit(entry, original.sample(0.36));
-    expect(edit.begin({
-        insert: true,
-        translate: false,
-    })).toBe(true);
+    const edit = new StrokeEdit(hit(entry, original.sample(0.36), true));
 
     const [left, right] = entry.data.curves;
     expect(left.end).toBe(right.start);
@@ -49,18 +109,10 @@ test("splitting a curved stroke preserves its shape and pressure almost exactly"
 
 test("moving a knot translates both handles and maintains the grab offset", () => {
     const entry = createBspline();
-    const edit = new StrokeEdit(entry, new BrushPoint(60, 0));
-    edit.begin({
-        insert: true,
-        translate: false,
-    });
+    new StrokeEdit(hit(entry, new BrushPoint(60, 0), true));
 
     const [left, right] = entry.data.curves;
-    const move = new StrokeEdit(entry, new BrushPoint(62, -2));
-    expect(move.begin({
-        insert: false,
-        translate: false,
-    })).toBe(true);
+    const move = new StrokeEdit(hit(entry, new BrushPoint(62, -2)));
 
     move.move(new BrushPoint(70, 18));
     move.move(new BrushPoint(72, 28));
@@ -78,12 +130,8 @@ test("moving a knot translates both handles and maintains the grab offset", () =
 test("dragging a handle changes the dabs independently of the endpoints", () => {
     const entry = createBspline();
     const curve = entry.data.curves[0];
-    const edit = new StrokeEdit(entry, new BrushPoint(40, 0));
+    const edit = new StrokeEdit(hit(entry, new BrushPoint(40, 0)));
 
-    expect(edit.begin({
-        insert: false,
-        translate: false,
-    })).toBe(true);
     edit.move(new BrushPoint(40, 90));
 
     expect(curve.start.y).toBe(0);
@@ -97,12 +145,7 @@ test("dragging a handle changes the dabs independently of the endpoints", () => 
 
 test("raw strokes support moving and inserting samples without needing to refit", () => {
     const entry = new StrokeEntry("none", createStroke());
-    const edit = new StrokeEdit(entry, new BrushPoint(60, 2));
-
-    expect(edit.begin({
-        insert: true,
-        translate: false,
-    })).toBe(true);
+    const edit = new StrokeEdit(hit(entry, new BrushPoint(60, 2), true));
     edit.move(new BrushPoint(60, 12));
 
     expect(entry.data.points[1]).toEqual(new BrushPoint(60, 10, 0.5));
@@ -117,22 +160,11 @@ test("a stroke with one point can move without splitting or moving its shared po
     const stroke = new StrokeDraw(new BrushPoint(20, 20, 0.36), 8);
     const entry = new StrokeEntry("bspline", new BrushBspline(stroke.data));
 
-    const miss = new StrokeEdit(entry, new BrushPoint(50, 50));
-    expect(miss.begin({
-        insert: false,
-        translate: false,
-    })).toBe(false);
+    const pointer = new BrushPoint(20, 20);
+    expect(new StrokeHitTester(new BrushPoint(50, 50)).hit(entry)).toBeNull();
+    expect(new StrokeHitTester(pointer).hit(entry, true)).toBeNull();
 
-    const edit = new StrokeEdit(entry, new BrushPoint(20, 20));
-    expect(edit.begin({
-        insert: true,
-        translate: false,
-    })).toBe(false);
-    expect(edit.begin({
-        insert: false,
-        translate: false,
-    })).toBe(true);
-
+    const edit = new StrokeEdit(hit(entry, pointer));
     edit.move(new BrushPoint(30, 40));
     const dabs = entry.constructDabs();
 

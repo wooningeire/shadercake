@@ -1,100 +1,33 @@
 import { BrushBspline } from "./BrushBspline";
-import { BrushPoint, BrushStrokeData, interpolate } from "./StrokeDraw";
-import type { StrokeEntry } from "./StrokeEntry";
+import { BrushPoint, BrushStrokeData } from "./StrokeDraw";
 import type { Cubic } from "./Cubic";
-import { StrokeHitTester } from "./StrokeHitTester";
-
-
-class ControlPointHitTester {
-    private distance = 7;
-    point: BrushPoint | null = null;
-
-    constructor(private readonly pointer: BrushPoint) {}
-
-    test(point: BrushPoint) {
-        const distance = Math.hypot(point.x - this.pointer.x, point.y - this.pointer.y);
-
-        if (distance < this.distance) {
-            this.point = point;
-            this.distance = distance;
-        }
-    }
-
-
-    find(entry: StrokeEntry) {
-        if (entry.data instanceof BrushBspline) {
-            for (const curve of entry.data.curves) {
-                this.test(curve.start);
-                this.test(curve.end);
-
-                this.test(curve.startTan);
-                this.test(curve.endTan);
-            }
-        }
-
-        if (entry.data instanceof BrushStrokeData) {
-            for (const point of entry.data.points) {
-                this.test(point);
-            }
-        }
-
-        return this.point;
-    }
-}
+import type { StrokeHit } from "./StrokeHitTester";
 
 
 export class StrokeEdit {
     private readonly originals = new Map<BrushPoint, BrushPoint>();
     private splitCurve: Cubic | null = null;
-    private insertedAt = -1;
     private last: BrushPoint;
 
-    constructor(
-        readonly entry: StrokeEntry,
-        private readonly start: BrushPoint,
-    ) {
-        this.last = start;
+    constructor(private readonly hit: StrokeHit) {
+        this.last = hit.pointer;
+
+        let point = hit.point;
+        if (point !== null && hit.index >= 0) {
+            point = this.insert(point);
+        }
+
+        this.select(point);
+    }
+
+    get entry() {
+        return this.hit.entry;
     }
 
     get changed() {
-        return this.insertedAt >= 0
-            || this.last.x !== this.start.x
-            || this.last.y !== this.start.y;
-    }
-
-
-    begin({
-        insert,
-        translate,
-    }: {
-        insert: boolean,
-        translate: boolean,
-    }) {
-        if (!insert && !translate) {
-            const point = new ControlPointHitTester(this.start).find(this.entry);
-
-            if (point !== null) {
-                this.select(point);
-                return true;
-            }
-        }
-
-        if (translate && !insert) {
-            this.select(null);
-            return true;
-        }
-
-        const hit = new StrokeHitTester(this.start);
-        if (!hit.test(this.entry)) {
-            return false;
-        }
-
-        if (insert) {
-            return this.insert(hit);
-        }
-
-        this.select(null);
-        return true;
+        return this.hit.index >= 0
+            || this.last.x !== this.hit.pointer.x
+            || this.last.y !== this.hit.pointer.y;
     }
 
 
@@ -129,31 +62,20 @@ export class StrokeEdit {
     }
 
 
-    private insert({index, t}: StrokeHitTester) {
-        if (t <= 0 || t >= 1) return false;
+    private insert(point: BrushPoint) {
+        const {index, t} = this.hit;
+        const data = this.entry.data;
 
-        if (this.entry.data instanceof BrushBspline) {
-            const curves = this.entry.data.curves;
-            this.splitCurve = curves[index];
-
+        if (data instanceof BrushBspline) {
+            this.splitCurve = data.curves[index];
             const [left, right] = this.splitCurve.split(t);
-            curves.splice(index, 1, left, right);
 
-            this.select(left.end);
+            data.curves.splice(index, 1, left, right);
+            return left.end;
         }
 
-        if (this.entry.data instanceof BrushStrokeData) {
-            const points = this.entry.data.points;
-            const a = points[index];
-            const b = points[index + 1];
-
-            const point = interpolate(a, b, t);
-            points.splice(index + 1, 0, point);
-            this.track(point);
-        }
-
-        this.insertedAt = index;
-        return true;
+        data.points.splice(index + 1, 0, point);
+        return point;
     }
 
 
@@ -163,8 +85,8 @@ export class StrokeEdit {
         }
 
         this.last = pointer;
-        const dx = pointer.x - this.start.x;
-        const dy = pointer.y - this.start.y;
+        const dx = pointer.x - this.hit.pointer.x;
+        const dy = pointer.y - this.hit.pointer.y;
 
         for (const [point, original] of this.originals) {
             point.x = original.x + dx;
@@ -175,18 +97,19 @@ export class StrokeEdit {
     }
 
     cancel() {
-        this.move(this.start);
+        const {pointer, index} = this.hit;
+        this.move(pointer);
 
-        if (this.insertedAt < 0) {
+        if (index < 0) {
             return;
         }
 
         if (this.entry.data instanceof BrushBspline && this.splitCurve !== null) {
-            this.entry.data.curves.splice(this.insertedAt, 2, this.splitCurve);
+            this.entry.data.curves.splice(index, 2, this.splitCurve);
         }
 
         if (this.entry.data instanceof BrushStrokeData) {
-            this.entry.data.points.splice(this.insertedAt + 1, 1);
+            this.entry.data.points.splice(index + 1, 1);
         }
     }
 }

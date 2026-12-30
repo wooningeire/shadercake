@@ -1,7 +1,7 @@
 import { BrushBspline } from "./BrushBspline";
-import type { BrushPoint, BrushStrokeData } from "./StrokeDraw";
+import type { BrushStrokeData } from "./StrokeDraw";
 import { StrokeEntry, type StrokePostprocessing } from "./StrokeEntry";
-import { StrokeHitTester } from "./StrokeHitTester";
+import type { StrokeHitTester } from "./StrokeHitTester";
 
 
 export class DrawingState {
@@ -36,18 +36,11 @@ export class DrawingState {
     }
 
 
-    select(point: BrushPoint) {
-        const hit = new StrokeHitTester(point);
-
-        for (let i = this.entries.length - 1; i >= 0; i--) {
-            const entry = this.entries[i];
-
-            if (hit.test(entry)) {
-                this.selected = entry;
-                return;
-            }
+    hit(tester: StrokeHitTester, insert: boolean, select: boolean) {
+        if (select) {
+            return tester.find(this.entries, insert);
         }
 
-        this.selected = null;
+        return tester.hit(this.selected, insert);
     }
 }
