@@ -1,5 +1,5 @@
-import { Camera } from "../Camera.svelte";
-import { CameraOrbit } from "../CameraOrbit.svelte";
+import { Camera } from "../camera/Camera.svelte";
+import { CameraOrbit } from "../camera/CameraOrbit.svelte";
 import type { OrthoView } from "../polyblob/Polyblob.svelte";
 
 export class OrbitCanvasState {

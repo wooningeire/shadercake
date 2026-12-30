@@ -1,5 +1,5 @@
 import { vec3, type Vec3 } from "wgpu-matrix";
-import { orbitOrientation } from "../CameraOrbit.svelte";
+import { orbitOrientation } from "../camera/CameraOrbit.svelte";
 import { REV } from "#lib/math.ts";
 import type { OrthoView } from "./Polyblob.svelte";
 import { widthAtZ } from "./createMeshFromViews";

@@ -1,5 +1,5 @@
 import type { Vec3 } from "wgpu-matrix";
-import type { Camera } from "../Camera.svelte";
+import type { Camera } from "../camera/Camera.svelte";
 import { clamp, lerp } from "#lib/math.ts";
 
 

@@ -1,5 +1,5 @@
 import { vec3, type Vec3 } from "wgpu-matrix";
-import { orbitOrientation } from "../CameraOrbit.svelte";
+import { orbitOrientation } from "../camera/CameraOrbit.svelte";
 import type { OrthoView } from "./Polyblob.svelte";
 
 const N_SAMPLES_PER_SEGMENT = 12;

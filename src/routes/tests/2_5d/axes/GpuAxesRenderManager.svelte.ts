@@ -1,33 +1,25 @@
-import shaderSrc from "./bspline.wgsl?raw";
-import type { GpuUniformsManager } from "./GpuUniformsManager.svelte";
+import shaderSrc from "./axes.wgsl?raw";
+import type { GpuUniformsManager } from "../uniforms/GpuUniformsManager.svelte";
 
-const BYTES_PER_VERTEX = 3 * Float32Array.BYTES_PER_ELEMENT;
-
-
-export class GpuBsplineRenderManager {
-    private readonly device: GPUDevice;
+export class GpuAxesRenderManager {
+    private readonly verts: GPUBuffer;
+    private readonly colors: GPUBuffer;
     private readonly bindGroup: GPUBindGroup;
     private readonly renderPipeline: GPURenderPipeline;
-    private vertexBuffer: GPUBuffer | null = null;
-
 
     constructor({
         device,
         format,
         depthFormat,
         uniformsManager,
-        isScreenOverlay = false,
     }: {
         device: GPUDevice,
         format: GPUTextureFormat,
         depthFormat: GPUTextureFormat,
         uniformsManager: GpuUniformsManager,
-        isScreenOverlay?: boolean,
     }) {
-        this.device = device;
-
         const bindGroupLayout = device.createBindGroupLayout({
-            label: "B-spline bind group layout",
+            label: "bind group layout",
             entries: [
                 {
                     binding: 0,
@@ -39,8 +31,40 @@ export class GpuBsplineRenderManager {
             ],
         });
 
+        const verts = device.createBuffer({
+            label: "verts buffer",
+            size: 72,
+            usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+        });
+        device.queue.writeBuffer(verts, 0, new Float32Array([
+            -2, 0, 0,
+            5, 0, 0,
+            0, -2, 0,
+            0, 5, 0,
+            0, 0, -2,
+            0, 0, 5,
+        ]));
+        this.verts = verts;
+
+        const colors = device.createBuffer({
+            label: "colors buffer",
+            size: 72,
+            usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+        });
+        device.queue.writeBuffer(colors, 0, new Float32Array([
+            1, 0.5, 0.5,
+            1, 0.5, 0.5,
+            0.5, 1, 0.5,
+            0.5, 1, 0.5,
+            0.5, 0.5, 1,
+            0.5, 0.5, 1,
+        ]));
+        this.colors = colors;
+
+
+
         const bindGroup = device.createBindGroup({
-            label: "B-spline bind group",
+            label: "bind group",
             layout: bindGroupLayout,
             entries: [
                 {
@@ -52,22 +76,22 @@ export class GpuBsplineRenderManager {
         this.bindGroup = bindGroup;
 
         const module = device.createShaderModule({
-            label: "B-spline shader",
+            label: "module",
             code: shaderSrc,
         });
 
         const renderPipelineLayout = device.createPipelineLayout({
-            label: "B-spline render pipeline layout",
+            label: "render pipeline layout",
             bindGroupLayouts: [bindGroupLayout],
         });
 
         const renderPipeline = device.createRenderPipeline({
-            label: isScreenOverlay ? "sketch preview render pipeline" : "B-spline render pipeline",
+            label: "render pipeline",
             layout: renderPipelineLayout,
 
             vertex: {
                 module,
-                entryPoint: isScreenOverlay ? "vertScreenOverlay" : "vert",
+                entryPoint: "vert",
                 buffers: [
                     {
                         attributes: [
@@ -77,7 +101,19 @@ export class GpuBsplineRenderManager {
                                 format: "float32x3",
                             },
                         ],
-                        arrayStride: BYTES_PER_VERTEX,
+                        arrayStride: 12,
+                        stepMode: "vertex",
+                    },
+
+                    {
+                        attributes: [
+                            {
+                                shaderLocation: 1,
+                                offset: 0,
+                                format: "float32x3",
+                            },
+                        ],
+                        arrayStride: 12,
                         stepMode: "vertex",
                     },
                 ],
@@ -94,13 +130,12 @@ export class GpuBsplineRenderManager {
             },
 
             primitive: {
-                topology: "triangle-strip",
+                topology: "line-list",
             },
 
             depthStencil: {
-                depthWriteEnabled: !isScreenOverlay,
-                // TODO always for isScreenOverlay? check
-                depthCompare: isScreenOverlay ? "always" : "less-equal",
+                depthWriteEnabled: true,
+                depthCompare: "less",
                 format: depthFormat,
             },
         });
@@ -108,51 +143,19 @@ export class GpuBsplineRenderManager {
     }
 
 
-    private resizeIfLarger(strips: Float32Array[]) {
-        let nRequiredBytes = 0;
-        for (const strip of strips) {
-            nRequiredBytes += strip.byteLength;
-        }
-
-
-        if (nRequiredBytes === 0) return this.vertexBuffer;
-        if (this.vertexBuffer !== null && this.vertexBuffer.size >= nRequiredBytes) return;
-        
-        
-        this.vertexBuffer?.destroy();
-        this.vertexBuffer = this.device.createBuffer({
-            label: "B-spline vertices",
-            size: nRequiredBytes,
-            usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
-        });
-    }
-
-
     draw({
         renderPassEncoder,
-        strips,
     }: {
         renderPassEncoder: GPURenderPassEncoder,
-        strips: Float32Array[],
     }) {
-        this.resizeIfLarger(strips);
-
         renderPassEncoder.setBindGroup(0, this.bindGroup);
-        renderPassEncoder.setVertexBuffer(0, this.vertexBuffer);
+        renderPassEncoder.setVertexBuffer(0, this.verts);
+        renderPassEncoder.setVertexBuffer(1, this.colors);
         renderPassEncoder.setPipeline(this.renderPipeline);
-
-        let stripStartVertexIndex = 0;
-        for (const strip of strips) {
-            if (strip.length === 0) continue;
-
-            const nVerticesInSegment = strip.byteLength / BYTES_PER_VERTEX;
-            this.device.queue.writeBuffer(this.vertexBuffer!, stripStartVertexIndex * BYTES_PER_VERTEX, strip);
-            renderPassEncoder.draw(nVerticesInSegment, 1, stripStartVertexIndex);
-            stripStartVertexIndex += nVerticesInSegment;
-        }
+        renderPassEncoder.draw(6);
     }
 
     destroy() {
-        this.vertexBuffer?.destroy();
+        this.verts.destroy();
     }
 }

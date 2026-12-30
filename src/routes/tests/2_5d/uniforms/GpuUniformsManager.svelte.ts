@@ -1,4 +1,4 @@
-import type { Camera } from "./Camera.svelte";
+import type { Camera } from "../camera/Camera.svelte";
 
 export class GpuUniformsManager {
     private readonly device: GPUDevice;

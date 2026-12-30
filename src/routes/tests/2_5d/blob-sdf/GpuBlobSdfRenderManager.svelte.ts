@@ -1,5 +1,5 @@
 import shaderSrc from "./blobSdf.wgsl?raw";
-import type { GpuUniformsManager } from "./GpuUniformsManager.svelte";
+import type { GpuUniformsManager } from "../uniforms/GpuUniformsManager.svelte";
 
 export class GpuBlobSdfRenderManager {
     private readonly verts: GPUBuffer;

@@ -1,6 +1,6 @@
 import shaderSrc from "./mesh.wgsl?raw";
-import type { GpuUniformsManager } from "./GpuUniformsManager.svelte";
-import type { MeshStrip } from "./polyblob/createMeshFromViews";
+import type { GpuUniformsManager } from "../uniforms/GpuUniformsManager.svelte";
+import type { MeshStrip } from "../polyblob/createMeshFromViews";
 
 const N_BYTES_PER_VERTEX = 3 * Float32Array.BYTES_PER_ELEMENT;
 

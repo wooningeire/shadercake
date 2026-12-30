@@ -1,8 +1,8 @@
-import type { Camera } from "./Camera.svelte";
-import { GpuAxesRenderManager } from "./GpuAxesRenderManager.svelte";
-import { GpuUniformsManager } from "./GpuUniformsManager.svelte";
-import { GpuBsplineRenderManager } from "./GpuBsplineRenderManager.svelte";
-import { GpuMeshRenderManager } from "./GpuMeshRenderManager.svelte";
+import type { Camera } from "./camera/Camera.svelte";
+import { GpuAxesRenderManager } from "./axes/GpuAxesRenderManager.svelte";
+import { GpuUniformsManager } from "./uniforms/GpuUniformsManager.svelte";
+import { GpuBsplineRenderManager } from "./bspline/GpuBsplineRenderManager.svelte";
+import { GpuMeshRenderManager } from "./mesh/GpuMeshRenderManager.svelte";
 import type { MeshStrip } from "./polyblob/createMeshFromViews";
 import matcapSrc from "#lib/assets/matcap-test.png";
 
